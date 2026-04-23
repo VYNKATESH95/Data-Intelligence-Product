@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Intelligence Layer — Comprinno</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Inter',sans-serif;background:#F7F9FB;color:#1F2937}
+.header{background:#fff;padding:16px 24px;display:flex;align-items:center;gap:16px;border-bottom:2px solid #E5E7EB;box-shadow:0 1px 3px rgba(0,0,0,0.05)}
+.header h1{font-size:20px;color:#1F2937;font-weight:600}
+.tag{background:#F1F5F9;padding:3px 10px;border-radius:8px;font-size:11px;color:#6B7280;border:1px solid #E5E7EB}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:20px}
+.full{grid-column:1/-1}
+.panel{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05)}
+.panel h3{font-size:14px;color:#1F2937;margin-bottom:12px;font-weight:600}
+.btn{background:#F1F5F9;color:#1F2937;border:1px solid #E5E7EB;padding:8px 18px;border-radius:8px;cursor:pointer;font-size:13px;margin:4px;transition:all .2s}
+.btn:hover{background:#E5E7EB}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.green{background:#00D09C;color:#fff;border-color:#00D09C}.btn.green:hover{background:#00B887}
+.log{background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px;font-family:'Courier New',monospace;font-size:12px;max-height:350px;overflow-y:auto;white-space:pre-wrap;color:#374151;margin-top:8px;min-height:60px}
+.file{padding:6px 10px;border-bottom:1px solid #F1F5F9;font-size:12px;display:flex;justify-content:space-between;cursor:pointer;transition:background .15s}
+.file:hover{background:#F1F5F9;color:#00D09C}
+.file .size{color:#6B7280}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.metric{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:12px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.05)}
+.metric .val{font-size:24px;font-weight:bold;color:#00D09C}
+.metric .lbl{font-size:10px;color:#6B7280;margin-top:2px}
+.p-step{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1}
+.p-dot{width:20px;height:20px;border-radius:50%;background:#E5E7EB;border:2px solid #D1D5DB;transition:all 0.3s}
+.p-dot.active{background:#3B82F6;border-color:#3B82F6;box-shadow:0 0 8px rgba(59,130,246,0.4);animation:pulse 1s infinite}
+.p-dot.done{background:#059669;border-color:#059669}
+.p-dot.error{background:#EF4444;border-color:#EF4444}
+.p-label{font-size:10px;color:#6B7280;text-align:center}
+.p-arrow{color:#D1D5DB;font-size:12px;margin-top:-16px}
+@keyframes pulse{0%,100%{box-shadow:0 0 4px rgba(59,130,246,0.3)}50%{box-shadow:0 0 12px rgba(59,130,246,0.6)}}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid #E5E7EB;border-top-color:#00D09C;border-radius:50%;animation:spin .6s linear infinite;margin-right:6px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.api-badge{font-size:10px;color:#00D09C;background:#E6FBF5;padding:2px 6px;border-radius:4px;margin-left:6px;border:1px solid #00D09C40}
+.flow-node{background:#F1F5F9;border:2px solid #E5E7EB;padding:8px 14px;border-radius:8px;font-size:12px;transition:all .3s}
+.flow-node.active{border-color:#3B82F6;color:#3B82F6;box-shadow:0 0 10px rgba(59,130,246,.15)}
+.flow-node.done{border-color:#00D09C;color:#00D09C}
+.flow-arrow{color:#CBD5E1;font-size:14px}
+.json-key{color:#059669}
+.json-str{color:#3B82F6}
+.json-num{color:#D97706}
+.json-bool{color:#EF4444}
+.json-null{color:#9CA3AF}
+.json-bracket{color:#6B7280}
+.viewer-meta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.viewer-tag{background:#F1F5F9;padding:3px 8px;border-radius:4px;font-size:11px;color:#374151;border:1px solid #E5E7EB}
+.viewer-tag.green{background:#E6FBF5;color:#059669;border-color:#00D09C40}
+.viewer-tag.blue{background:#EFF6FF;color:#3B82F6;border-color:#3B82F640}
+.viewer-tag.orange{background:#FFF7ED;color:#D97706;border-color:#F59E0B40}
+.viewer-tag.red{background:#FEE2E2;color:#EF4444;border-color:#EF444440}
+.tab-btn{padding:12px 20px;border:none;background:transparent;color:#6B7280;font-size:13px;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;font-weight:500}
+.tab-btn:hover{color:#1F2937;background:#F1F5F9}
+.tab-btn.active{color:#00D09C;border-bottom-color:#00D09C;font-weight:600}
+.tab-content{display:none}
+.tab-content.active{display:block}
+</style>
+</head>
+<body>
+
+<!-- FORGOT PASSWORD PAGE (full-page, separate from login) -->
+<div id="forgot-page" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;z-index:1001;background:#F7F9FB;overflow:auto">
+  <div style="min-height:100vh;display:flex;align-items:center;justify-content:center">
+    <div style="text-align:center;width:100%;max-width:420px;padding:20px">
+      <div style="margin-bottom:24px">
+        <div style="font-size:40px;margin-bottom:8px">🔑</div>
+        <h1 style="color:#1F2937;font-size:22px;margin-bottom:4px">Reset Password</h1>
+        <p style="color:#6B7280;font-size:13px">Enter your email to receive a verification code</p>
+      </div>
+      <div style="background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:28px;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,0.06)">
+        <div id="forgot-step1">
+          <label style="font-size:12px;color:#374151;font-weight:500;display:block;margin-bottom:6px">Email Address</label>
+          <input id="forgot-email" type="email" placeholder="you@company.com" style="width:100%;padding:12px;background:#F9FAFB;border:1px solid #D1D5DB;border-radius:8px;color:#1F2937;margin-bottom:16px;font-size:14px;outline:none" onfocus="this.style.borderColor='#3B82F6'" onblur="this.style.borderColor='#D1D5DB'">
+          <button onclick="sendResetCode()" style="width:100%;padding:13px;font-size:14px;font-weight:600;border-radius:8px;border:none;background:#3B82F6;color:#fff;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">Send Verification Code</button>
+        </div>
+        <div id="forgot-step2" style="display:none">
+          <label style="font-size:12px;color:#374151;font-weight:500;display:block;margin-bottom:6px">Verification Code</label>
+          <input id="forgot-code" type="text" placeholder="Enter 6-digit code from email" style="width:100%;padding:12px;background:#F9FAFB;border:1px solid #D1D5DB;border-radius:8px;color:#1F2937;margin-bottom:14px;font-size:14px;outline:none;letter-spacing:2px;text-align:center" onfocus="this.style.borderColor='#3B82F6'" onblur="this.style.borderColor='#D1D5DB'">
+          <label style="font-size:12px;color:#374151;font-weight:500;display:block;margin-bottom:6px">New Password</label>
+          <input id="forgot-newpass" type="password" placeholder="Enter new password" style="width:100%;padding:12px;background:#F9FAFB;border:1px solid #D1D5DB;border-radius:8px;color:#1F2937;margin-bottom:16px;font-size:14px;outline:none" onfocus="this.style.borderColor='#3B82F6'" onblur="this.style.borderColor='#D1D5DB'" onkeydown="if(event.key==='Enter')confirmResetPassword()">
+          <button onclick="confirmResetPassword()" style="width:100%;padding:13px;font-size:14px;font-weight:600;border-radius:8px;border:none;background:#059669;color:#fff;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">Reset Password</button>
+        </div>
+        <div id="forgot-msg" style="font-size:13px;margin-top:12px;text-align:center"></div>
+      </div>
+      <div style="margin-top:20px">
+        <a href="#" onclick="hideForgotPassword();return false" style="color:#3B82F6;font-size:13px;text-decoration:none">← Back to Sign In</a>
+      </div>
+      <div style="margin-top:24px;color:#9CA3AF;font-size:11px">🔒 Secured by Amazon Cognito</div>
+    </div>
+  </div>
+</div>
+
+<div class="header">
+  <div style="display:flex;align-items:center;gap:12px">
+    <img src="http://dfl-dashboard-865230233693.s3-website.ap-south-1.amazonaws.com/logo.png" style="height:36px;border-radius:4px" alt="DFL">
+    <div>
+      <h1>🏗️ Data Intelligence Layer</h1>
+      <span class="tag">Live</span>
+      <span class="tag">ap-south-1</span>
+      <span class="tag">Comprinno</span>
+    </div>
+  </div>
+  <span class="tag" style="background:#E6FBF5;color:#059669;border-color:#00D09C40">API Gateway Connected</span>
+  <span id="user-info" style="margin-left:auto;font-size:12px;color:#6B7280"></span>
+  <button class="btn" id="auth-btn" onclick="handleAuth()" style="margin-left:8px">🔐 Login</button>
+</div>
+
+<!-- LOGIN PAGE (full-page, completely separate from dashboard) -->
+<div id="login-page" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;z-index:1000;background:#F7F9FB;overflow:auto">
+  <div style="min-height:100vh;display:flex">
+    <!-- Left panel — branding -->
+    <div style="flex:1;background:linear-gradient(160deg,#F1F5F9 0%,#E2E8F0 40%,#F1F5F9 100%);display:flex;align-items:center;justify-content:center;padding:60px;border-right:1px solid #E5E7EB">
+      <div style="max-width:420px">
+        <div style="margin-bottom:20px"><img src="http://dfl-dashboard-865230233693.s3-website.ap-south-1.amazonaws.com/logo.png" style="height:72px;border-radius:8px" alt="DFL"></div>
+        <h1 style="color:#1F2937;font-size:32px;font-weight:700;margin-bottom:12px;line-height:1.2">DFL Pipeline</h1>
+        <p style="color:#6B7280;font-size:15px;line-height:1.7;margin-bottom:30px">Control Panel</p>
+      </div>
+    </div>
+    <!-- Right panel — login form -->
+    <div style="width:480px;display:flex;align-items:center;justify-content:center;background:#fff;padding:60px">
+      <div style="width:100%;max-width:360px">
+        <div style="margin-bottom:36px">
+          <h2 style="color:#1F2937;font-size:22px;font-weight:600;margin-bottom:6px">Welcome back</h2>
+          <p style="color:#6B7280;font-size:13px">Sign in to access the pipeline control panel</p>
+        </div>
+        <div style="margin-bottom:18px">
+          <label style="font-size:12px;color:#6B7280;display:block;margin-bottom:6px;font-weight:500">Email address</label>
+          <input id="login-email" type="email" placeholder="you@company.com" autocomplete="email"
+            style="width:100%;padding:12px 14px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;color:#1F2937;font-size:14px;outline:none;transition:border-color 0.2s"
+            onfocus="this.style.borderColor='#00D09C'" onblur="this.style.borderColor='#E5E7EB'">
+        </div>
+        <div style="margin-bottom:24px">
+          <label style="font-size:12px;color:#6B7280;display:block;margin-bottom:6px;font-weight:500">Password</label>
+          <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password"
+            style="width:100%;padding:12px 14px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;color:#1F2937;font-size:14px;outline:none;transition:border-color 0.2s"
+            onfocus="this.style.borderColor='#00D09C'" onblur="this.style.borderColor='#E5E7EB'"
+            onkeydown="if(event.key==='Enter')login()">
+        </div>
+        <button onclick="login()" id="login-btn"
+          style="width:100%;padding:13px;font-size:14px;font-weight:600;border-radius:8px;border:none;background:#00D09C;color:#fff;cursor:pointer;transition:opacity 0.2s;letter-spacing:0.3px"
+          onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">
+          Sign In
+        </button>
+        <div id="login-error" style="color:#EF4444;font-size:12px;margin-top:12px;text-align:center"></div>
+        <div style="text-align:center;margin-top:12px">
+          <a href="#" onclick="showForgotPassword();return false" style="color:#3B82F6;font-size:12px;text-decoration:none">Forgot Password?</a>
+        </div>
+
+        <div style="margin-top:28px;text-align:center">
+          <span style="color:#9CA3AF;font-size:11px">🔒 Secured by Amazon Cognito</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid">
+
+  <!-- METRICS -->
+  <div class="panel full">
+    <div class="metrics">
+      <div class="metric"><div class="val" id="m-raw">—</div><div class="lbl">Raw Zone Files</div></div>
+      <div class="metric"><div class="val" id="m-landing" style="color:#00D09C">—</div><div class="lbl">Landing Zone</div></div>
+      <div class="metric"><div class="val" id="m-quarantine" style="color:#F59E0B">—</div><div class="lbl">Quarantined</div></div>
+      <div class="metric"><div class="val" id="m-glue">—</div><div class="lbl">Glue Runs</div></div>
+    </div>
+    <button class="btn" onclick="refreshAll()">🔄 Refresh All</button>
+    <button class="btn green" onclick="runFullPipeline()">🚀 Run Full Pipeline</button>
+    <button class="btn" id="btn-schedule" onclick="toggleSchedule()">⏰ Schedule: ...</button>
+    <span id="pipeline-status" style="margin-left:10px;font-size:12px"></span>
+
+    <!-- Dynamic Progress Tracker -->
+    <div id="progress-tracker" style="display:none;margin-top:16px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:16px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <span style="font-size:13px;font-weight:600;color:#1F2937" id="progress-title">Pipeline Running...</span>
+        <span style="font-size:11px;color:#6B7280" id="progress-time"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;margin-bottom:12px" id="progress-steps">
+        <div class="p-step" id="ps-gdrive"><div class="p-dot"></div><div class="p-label">G-Drive Export</div></div>
+        <div class="p-arrow">→</div>
+        <div class="p-step" id="ps-s3"><div class="p-dot"></div><div class="p-label">S3 Raw Zone</div></div>
+        <div class="p-arrow">→</div>
+        <div class="p-step" id="ps-event"><div class="p-dot"></div><div class="p-label">EventBridge</div></div>
+        <div class="p-arrow">→</div>
+        <div class="p-step" id="ps-glue"><div class="p-dot"></div><div class="p-label">Glue ETL</div></div>
+        <div class="p-arrow">→</div>
+        <div class="p-step" id="ps-landing"><div class="p-dot"></div><div class="p-label">Landing Zone</div></div>
+      </div>
+      <div style="background:#E5E7EB;border-radius:4px;height:6px;overflow:hidden">
+        <div id="progress-bar" style="height:100%;background:#00D09C;border-radius:4px;width:0%;transition:width 0.5s ease"></div>
+      </div>
+      <div id="progress-log" style="margin-top:10px;font-size:11px;color:#6B7280;max-height:80px;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="panel full" style="padding:0">
+    <div id="tab-bar" style="display:flex;border-bottom:2px solid #E5E7EB;background:#F9FAFB;border-radius:8px 10px 0 0;overflow-x:auto">
+      <button class="tab-btn active" onclick="switchTab('pipeline')">🚀 Pipeline</button>
+      <button class="tab-btn" onclick="switchTab('data')">📂 Data</button>
+      <button class="tab-btn admin-only" onclick="switchTab('access')">🔐 Access</button>
+      <button class="tab-btn admin-only" onclick="switchTab('share')">🔗 Share</button>
+    </div>
+
+    <!-- TAB: Pipeline -->
+    <div class="tab-content active" id="tab-pipeline" style="padding:16px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <h3 style="margin-bottom:4px">1️⃣ Ingest Data</h3>
+          <p style="font-size:11px;color:#6B7280;margin-bottom:12px">Pull files from Google Drive or upload manually</p>
+
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px;margin-bottom:10px">
+            <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:6px">From Google Drive</div>
+            <button class="btn green" id="btn-gdrive" onclick="triggerGDrive()">▶ G-Drive → Raw Zone</button>
+            <p style="font-size:10px;color:#6B7280;margin:4px 0 0">Pulls files to S3, then Glue processes them (Path 1)</p>
+          </div>
+
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px;margin-bottom:10px">
+            <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:6px">Transit Processing</div>
+            <button class="btn" style="background:#00D09C;color:#fff;border-color:#00D09C" onclick="triggerGDriveDirect()">⚡ G-Drive Direct</button>
+            <p style="font-size:10px;color:#6B7280;margin:4px 0 0">Processes in-memory, no intermediate storage (Path 2)</p>
+          </div>
+
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px">
+            <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:6px">Manual Upload</div>
+            <input type="file" id="file-upload" style="display:none" onchange="uploadFile(this)">
+            <button class="btn" onclick="document.getElementById('file-upload').click()">📤 Upload to Raw</button>
+            <input type="file" id="direct-upload" style="display:none" onchange="directUploadFile(this)">
+            <button class="btn" onclick="document.getElementById('direct-upload').click()" style="background:#00D09C;color:#fff;border-color:#00D09C">⚡ Direct Upload</button>
+            <span id="upload-status" style="font-size:11px;margin-left:6px"></span>
+            <p style="font-size:10px;color:#6B7280;margin:4px 0 0">Upload files from your computer</p>
+          </div>
+
+          <div class="log" id="log-gdrive" style="margin-top:10px">Ready.</div>
+        </div>
+        <div>
+          <h3 style="margin-bottom:4px">2️⃣ Process Data</h3>
+          <p style="font-size:11px;color:#6B7280;margin-bottom:12px">Run Glue ETL on files in Raw Zone</p>
+
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px">
+            <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:6px">Glue ETL Pipeline</div>
+            <button class="btn green" id="btn-glue" onclick="triggerGlue()">▶ Run Glue Job</button>
+            <button class="btn" onclick="checkGlueStatus()">📊 Status</button>
+            <p style="font-size:10px;color:#6B7280;margin:4px 0 0">Validates, extracts text, scans PII, auto-tags, runs EDA</p>
+          </div>
+
+          <div class="log" id="log-glue" style="margin-top:10px">Ready.</div>
+        </div>
+      </div>
+
+      <!-- Pipeline Flow -->
+      <div style="margin-top:16px;padding:12px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px">
+        <div style="font-size:12px;color:#6B7280;margin-bottom:4px;font-weight:600">Path 1 — Full ETL Pipeline</div>
+        <div id="pipeline-flow" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:10px">
+          <div class="flow-node" id="fn-source">📁 G-Drive</div><span class="flow-arrow">→</span>
+          <div class="flow-node" id="fn-lambda">⚡ Lambda</div><span class="flow-arrow">→</span>
+          <div class="flow-node" id="fn-raw">📂 S3 Raw</div><span class="flow-arrow">→</span>
+          <div class="flow-node" id="fn-event">🔔 EventBridge</div><span class="flow-arrow">→</span>
+          <div class="flow-node" id="fn-glue">🔧 Glue ETL</div><span class="flow-arrow">→</span>
+          <div class="flow-node" id="fn-validate">✓ Validate</div><span class="flow-arrow">→</span>
+          <div class="flow-node" id="fn-extract">📝 Extract</div><span class="flow-arrow">→</span>
+          <div class="flow-node" id="fn-profile">📊 Profile</div><span class="flow-arrow">→</span>
+          <div class="flow-node" id="fn-landing">✅ Landing</div>
+          <span class="flow-arrow" style="margin-left:10px">↘</span>
+          <div class="flow-node" id="fn-quarantine">⚠️ Quarantine</div>
+        </div>
+        <div style="font-size:12px;color:#6B7280;margin-bottom:4px;font-weight:600">Path 2 — Transit Processing (no storage)</div>
+        <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+          <div class="flow-node">📁 G-Drive</div><span class="flow-arrow">→</span>
+          <div class="flow-node" style="border-color:#00D09C;color:#00D09C">⚡ Lambda (in-memory)</div><span class="flow-arrow">→</span>
+          <div class="flow-node">🔒 Access Tag</div><span class="flow-arrow">→</span>
+          <div class="flow-node">📊 EDA</div><span class="flow-arrow">→</span>
+          <div class="flow-node">✅ Landing</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: Data -->
+    <div class="tab-content" id="tab-data" style="padding:16px;display:none">
+
+      <!-- Files Section -->
+      <div style="margin-bottom:20px">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">
+          <div>
+            <h3>📂 Raw Zone <button class="btn" onclick="listFiles('raw','raw-files','m-raw')" style="font-size:10px;padding:3px 8px">🔄</button></h3>
+            <input type="text" placeholder="🔍 Search..." oninput="filterFiles(this,'raw-files')" style="width:100%;padding:6px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:4px;color:#1F2937;font-size:12px;margin:6px 0">
+            <div id="raw-files" style="max-height:300px;overflow-y:auto"></div>
+          </div>
+          <div>
+            <h3>✅ Landing Zone <button class="btn" onclick="listFiles('landing','landing-files','m-landing')" style="font-size:10px;padding:3px 8px">🔄</button></h3>
+            <input type="text" placeholder="🔍 Search..." oninput="filterFiles(this,'landing-files')" style="width:100%;padding:6px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:4px;color:#1F2937;font-size:12px;margin:6px 0">
+            <div id="landing-files" style="max-height:300px;overflow-y:auto"></div>
+          </div>
+          <div>
+            <h3>⚠️ Quarantine <button class="btn" onclick="listFiles('quarantine','quarantine-files','m-quarantine')" style="font-size:10px;padding:3px 8px">🔄</button></h3>
+            <input type="text" placeholder="🔍 Search..." oninput="filterFiles(this,'quarantine-files')" style="width:100%;padding:6px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:4px;color:#1F2937;font-size:12px;margin:6px 0">
+            <div id="quarantine-files" style="max-height:300px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Viewer Section (hidden until file clicked) -->
+      <div id="viewer-section" style="display:none;margin-bottom:20px;border-top:1px solid #E5E7EB;padding-top:16px">
+        <h3>📄 File Viewer <button class="btn" onclick="document.getElementById('viewer-section').style.display='none'" style="font-size:10px;padding:3px 8px;float:right">✕ Close</button></h3>
+        <div id="file-viewer-header" style="font-size:11px;color:#6B7280;margin:8px 0"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div>
+            <div style="font-size:12px;color:#3B82F6;margin-bottom:4px;font-weight:600">📄 File Content</div>
+            <div class="log" id="file-viewer" style="max-height:500px">Click any file above to view.</div>
+          </div>
+          <div>
+            <div style="font-size:12px;color:#3B82F6;margin-bottom:4px;font-weight:600">📋 Profiling Report</div>
+            <div class="log" id="file-report-viewer" style="max-height:500px">Select a file to see its report.</div>
+          </div>
+        </div>
+        <div style="margin-top:16px">
+          <h3>🔀 Raw vs Processed</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px">
+            <div>
+              <div style="font-size:12px;color:#D97706;margin-bottom:4px;font-weight:600">📂 Raw Input</div>
+              <div class="log" id="compare-raw" style="max-height:300px;overflow:auto;word-break:break-word">Select a landing zone file.</div>
+            </div>
+            <div>
+              <div style="font-size:12px;color:#059669;margin-bottom:4px;font-weight:600">✅ Processed Output</div>
+              <div class="log" id="compare-processed" style="max-height:300px;overflow:auto;word-break:break-word">Select a landing zone file.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analytics Section (hidden until Generate clicked) -->
+      <div id="analytics-section" style="display:none;border-top:1px solid #E5E7EB;padding-top:16px">
+        <h3>📊 Analytics Dashboard <button class="btn" onclick="document.getElementById('analytics-section').style.display='none'" style="font-size:10px;padding:3px 8px;float:right">✕ Close</button></h3>
+        <p style="font-size:12px;color:#6B7280;margin:8px 0">Auto-generated from processed files and profiling reports</p>
+        <div id="analytics-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px">
+            <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:8px">File Types Distribution</div>
+            <canvas id="chart-overview" height="220"></canvas>
+          </div>
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px">
+            <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:8px">Data Quality by File</div>
+            <canvas id="chart-completeness" height="220"></canvas>
+          </div>
+        </div>
+        <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px;margin-bottom:16px">
+          <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:8px">Per-File Analysis</div>
+          <div id="analytics-file-table" style="overflow-x:auto;font-size:12px">Click Generate to load.</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px">
+            <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:8px">Department Distribution</div>
+            <div id="analytics-dept"></div>
+          </div>
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px">
+            <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:8px">Sensitivity Breakdown</div>
+            <div id="analytics-sensitivity"></div>
+          </div>
+        </div>
+        <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px">
+          <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:8px">PII Detection Summary</div>
+          <div id="analytics-pii"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px">
+            <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:8px">Access Distribution</div>
+            <div id="analytics-access">Click Generate to load.</div>
+          </div>
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px">
+            <div style="font-size:12px;font-weight:600;color:#1F2937;margin-bottom:8px">Sensitivity by Department</div>
+            <canvas id="chart-dept-sensitivity" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action buttons for Viewer and Analytics -->
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid #E5E7EB">
+        <button class="btn green" onclick="loadAnalyticsDashboard();document.getElementById('analytics-section').style.display='block'">📊 Generate Analytics</button>
+      </div>
+    </div>
+
+    <!-- TAB: Access -->
+    <div class="tab-content" id="tab-access" style="padding:16px;display:none">
+      <h3>🔐 Dynamic Access Control <button class="btn" onclick="loadAccessControl()" style="margin-left:10px;font-size:11px">🔄</button></h3>
+      <div id="access-flow" style="margin:12px 0;padding:14px;background:#F9FAFB;border-radius:8px;font-size:12px;line-height:2;color:#374151;border:1px solid #E5E7EB">
+        <strong style="color:#1F2937">Access Flow:</strong>
+        <span style="color:#059669">Google Drive</span> <span style="color:#9CA3AF">→ permissions captured →</span>
+        <span style="color:#D97706">S3 Metadata</span> <span style="color:#9CA3AF">→ Glue auto-tags (org, dept, sensitivity) →</span>
+        <span style="color:#7C3AED">Landing Zone JSON</span> <span style="color:#9CA3AF">→ synced every 15 min →</span>
+        <span style="color:#EF4444">DynamoDB Access Table</span>
+      </div>
+      <div id="access-table" style="overflow-x:auto">
+        <span class="spinner"></span> Loading access metadata...
+      </div>
+    </div>
+
+    <!-- TAB: Share -->
+    <div class="tab-content" id="tab-share" style="padding:16px;display:none">
+      <h3>🔗 Share Data</h3>
+      <p style="font-size:12px;color:#6B7280;margin:4px 0 16px">Share files or folders with other users. Updates access in real-time.</p>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <!-- Left: My files by folder -->
+        <div>
+          <div style="font-size:13px;font-weight:600;color:#1F2937;margin-bottom:8px">📂 My Accessible Files</div>
+          <div id="share-file-list" style="max-height:500px;overflow-y:auto;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:8px">
+            <span class="spinner"></span> Loading...
+          </div>
+        </div>
+
+        <!-- Right: Share form -->
+        <div>
+          <div style="font-size:13px;font-weight:600;color:#1F2937;margin-bottom:8px">Share With</div>
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:16px">
+            <div id="share-selected" style="font-size:12px;color:#6B7280;margin-bottom:12px">Select files from the left to share</div>
+
+            <label style="font-size:12px;color:#6B7280;display:block;margin-bottom:4px">User email</label>
+            <select id="share-user" style="width:100%;padding:8px;background:#fff;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;margin-bottom:12px;color:#1F2937">
+              <option value="">Select user...</option>
+              <option value="awsbuilderalt@gmail.com">AWS Builder (Admin)</option>
+              <option value="vynkatesh.sinhasane@comprinno.net">Vynkatesh Sinhasane (Security)</option>
+              <option value="vighneshwar.mishra@comprinno.net">Vighneshwar Mishra (Engineering)</option>
+            </select>
+
+            <label style="font-size:12px;color:#6B7280;display:block;margin-bottom:4px">Access level</label>
+            <select id="share-role" style="width:100%;padding:8px;background:#fff;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;margin-bottom:16px;color:#1F2937">
+              <option value="reader">Viewer — can see file</option>
+              <option value="writer">Editor — can see + modify</option>
+            </select>
+
+            <button class="btn green" onclick="shareFiles()" style="width:100%">🔗 Share Selected Files</button>
+            <div id="share-status" style="font-size:12px;margin-top:8px;text-align:center"></div>
+          </div>
+
+          <!-- Share history -->
+          <div style="margin-top:16px">
+            <div style="font-size:13px;font-weight:600;color:#1F2937;margin-bottom:8px">📋 Recent Shares</div>
+            <div id="share-history" class="log" style="max-height:200px;font-size:11px">No shares yet.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+<div style="display:none"><div id="pipeline-history"></div><div id="catalog-view"></div><div id="api-info"></div><div id="profiling-summary"></div><div id="profiling-details"></div><div id="file-reports"></div><div id="quality-cards"></div></div>
+
+<script>
+// Tab switching
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).style.display = 'block';
+  event.target.classList.add('active');
+}
+</script>
+
+<script>
+// ===== CONFIGURATION - Update these for your environment =====
+const API = 'https://gnw05dh2n6.execute-api.ap-south-1.amazonaws.com'; // Your API Gateway URL
+const COGNITO_POOL_ID = 'ap-south-1_cpXU8kQXX'; // Your Cognito User Pool ID
+const COGNITO_CLIENT_ID = '1l0d5h18kf921qe5fb0soql1mf'; // Your Cognito App Client ID
+const COGNITO_URL = `https://cognito-idp.ap-south-1.amazonaws.com`;
+
+let idToken = localStorage.getItem('dfl_token') || '';
+let currentUser = localStorage.getItem('dfl_user') || '';
+let currentTeam = localStorage.getItem('dfl_team') || '';
+
+async function api(path, method='GET', body=null) {
+  if (!idToken) { showLogin(); throw new Error('Not logged in'); }
+  const opts = { method, headers: { 'Authorization': idToken } };
+  if (body) { opts.body = body; opts.headers['Content-Type'] = 'application/json'; }
+  const res = await fetch(API + path, opts);
+  if (res.status === 401) { logout(); throw new Error('Session expired'); }
+  return res.json();
+}
+
+function showLogin() {
+  document.getElementById('login-page').style.display = 'block';
+  document.getElementById('login-error').textContent = '';
+  hideForgotPassword();
+}
+
+function showForgotPassword() {
+  document.getElementById('login-page').style.display = 'none';
+  document.getElementById('forgot-page').style.display = 'block';
+  document.getElementById('forgot-step1').style.display = 'block';
+  document.getElementById('forgot-step2').style.display = 'none';
+  document.getElementById('forgot-msg').textContent = '';
+  document.getElementById('forgot-email').value = document.getElementById('login-email').value || '';
+}
+
+function hideForgotPassword() {
+  document.getElementById('forgot-page').style.display = 'none';
+  document.getElementById('login-page').style.display = 'block';
+  document.getElementById('forgot-msg').textContent = '';
+}
+
+async function sendResetCode() {
+  var email = document.getElementById('forgot-email').value;
+  var msgEl = document.getElementById('forgot-msg');
+  if (!email) { msgEl.textContent = 'Enter your email'; msgEl.style.color = '#EF4444'; return; }
+  msgEl.textContent = 'Sending code...'; msgEl.style.color = '#6B7280';
+  try {
+    var res = await fetch(COGNITO_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-amz-json-1.1', 'X-Amz-Target': 'AWSCognitoIdentityProviderService.ForgotPassword' },
+      body: JSON.stringify({ ClientId: COGNITO_CLIENT_ID, Username: email })
+    });
+    var data = await res.json();
+    if (data.CodeDeliveryDetails) {
+      msgEl.textContent = 'Code sent to ' + data.CodeDeliveryDetails.Destination;
+      msgEl.style.color = '#059669';
+      document.getElementById('forgot-step1').style.display = 'none';
+      document.getElementById('forgot-step2').style.display = 'block';
+    } else {
+      msgEl.textContent = data.message || 'Failed to send code';
+      msgEl.style.color = '#EF4444';
+    }
+  } catch(e) { msgEl.textContent = e.message; msgEl.style.color = '#EF4444'; }
+}
+
+async function confirmResetPassword() {
+  var email = document.getElementById('forgot-email').value;
+  var code = document.getElementById('forgot-code').value;
+  var newPass = document.getElementById('forgot-newpass').value;
+  var msgEl = document.getElementById('forgot-msg');
+  if (!code || !newPass) { msgEl.textContent = 'Enter code and new password'; msgEl.style.color = '#EF4444'; return; }
+  msgEl.textContent = 'Resetting...'; msgEl.style.color = '#6B7280';
+  try {
+    var res = await fetch(COGNITO_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-amz-json-1.1', 'X-Amz-Target': 'AWSCognitoIdentityProviderService.ConfirmForgotPassword' },
+      body: JSON.stringify({ ClientId: COGNITO_CLIENT_ID, Username: email, ConfirmationCode: code, Password: newPass })
+    });
+    var data = await res.json();
+    if (data.__type && data.__type.includes('Exception')) {
+      msgEl.textContent = data.message || 'Reset failed';
+      msgEl.style.color = '#EF4444';
+    } else {
+      msgEl.textContent = 'Password reset! You can now sign in.';
+      msgEl.style.color = '#059669';
+      setTimeout(function() { hideForgotPassword(); }, 2000);
+    }
+  } catch(e) { msgEl.textContent = e.message; msgEl.style.color = '#EF4444'; }
+}
+
+async function login() {
+  const email = document.getElementById('login-email').value;
+  const pass = document.getElementById('login-pass').value;
+  const errEl = document.getElementById('login-error');
+  errEl.textContent = '';
+
+  try {
+    const res = await fetch(COGNITO_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-amz-json-1.1',
+        'X-Amz-Target': 'AWSCognitoIdentityProviderService.InitiateAuth'
+      },
+      body: JSON.stringify({
+        AuthFlow: 'USER_PASSWORD_AUTH',
+        ClientId: COGNITO_CLIENT_ID,
+        AuthParameters: { USERNAME: email, PASSWORD: pass }
+      })
+    });
+    const data = await res.json();
+    if (data.AuthenticationResult) {
+      idToken = data.AuthenticationResult.IdToken;
+      // Decode JWT to get claims
+      const payload = JSON.parse(atob(idToken.split('.')[1]));
+      currentUser = payload.email || email;
+      currentTeam = payload['custom:team'] || '';
+      localStorage.setItem('dfl_token', idToken);
+      localStorage.setItem('dfl_user', currentUser);
+      localStorage.setItem('dfl_team', currentTeam);
+      document.getElementById('login-page').style.display = 'none';
+      updateAuthUI();
+      refreshAll();
+    } else {
+      errEl.textContent = data.message || 'Login failed';
+    }
+  } catch(e) { errEl.textContent = e.message; }
+}
+
+function logout() {
+  idToken = ''; currentUser = ''; currentTeam = '';
+  localStorage.removeItem('dfl_token');
+  localStorage.removeItem('dfl_user');
+  localStorage.removeItem('dfl_team');
+  updateAuthUI();
+  showLogin();
+}
+
+function handleAuth() {
+  if (idToken) logout();
+  else showLogin();
+}
+
+function updateAuthUI() {
+  const info = document.getElementById('user-info');
+  const btn = document.getElementById('auth-btn');
+  if (idToken) {
+    info.innerHTML = `👤 ${currentUser} <span class="tag">${currentTeam}</span>`;
+    btn.textContent = '🚪 Logout';
+  } else {
+    info.textContent = '';
+    btn.textContent = '🔐 Login';
+  }
+  // Show/hide admin-only elements
+  const isAdmin = currentTeam === 'admin';
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.style.display = isAdmin ? '' : 'none';
+  });
+}
+
+// On page load
+if (idToken) {
+  updateAuthUI();
+  refreshAll();
+} else {
+  showLogin();
+}
+
+// List files with download + delete
+async function listFiles(zone, containerId, metricId) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = '<span class="spinner"></span> Loading...';
+  try {
+    const data = await api('/api/files/' + zone);
+    if (metricId) document.getElementById(metricId).textContent = data.count;
+    if (!data.files.length) { el.innerHTML = '<div style="padding:8px;color:#6B7280">Empty</div>'; return; }
+    el.innerHTML = data.files.map(f => {
+      const kb = f.size > 1024 ? (f.size/1024).toFixed(1)+' KB' : f.size+' B';
+      const isQ = zone === 'quarantine' && !f.name.endsWith('.error.json');
+      const del = isQ ? `<span onclick="event.stopPropagation();deleteFile('${f.key}','${zone}','${containerId}','${metricId}')" style="cursor:pointer;color:#EF4444;margin-left:6px" title="Delete">🗑</span>` : '';
+      const dl = `<span onclick="event.stopPropagation();downloadFile('${f.key}')" style="cursor:pointer;color:#3B82F6;margin-left:4px" title="Download">⬇</span>`;
+      return `<div class="file" data-name="${f.name.toLowerCase()}" onclick="viewFile('${f.key}')"><span>${f.name}</span><span class="size">${kb}${dl}${del}</span></div>`;
+    }).join('');
+  } catch(e) { el.innerHTML = '<div style="color:#EF4444">Error: '+e.message+'</div>'; }
+}
+
+// Search files
+function filterFiles(input, id) {
+  const q = input.value.toLowerCase();
+  document.querySelectorAll('#'+id+' .file').forEach(el => {
+    el.style.display = (el.dataset.name || '').includes(q) ? '' : 'none';
+  });
+}
+
+// Upload file
+async function uploadFile(input) {
+  const file = input.files[0]; if (!file) return;
+  const st = document.getElementById('upload-status');
+  st.innerHTML = '<span class="spinner"></span> Uploading...';
+  try {
+    const r = await fetch(API+'/api/files/upload',{method:'POST',body:JSON.stringify({filename:file.name})});
+    const d = await r.json();
+    await fetch(d.upload_url,{method:'PUT',body:file,headers:{'Content-Type':'application/octet-stream'}});
+    st.textContent = '✅ '+file.name;
+    setTimeout(()=>listFiles('raw','raw-files','m-raw'),1000);
+  } catch(e) { st.textContent = '❌ '+e.message; }
+  input.value = '';
+}
+
+// Direct upload — skip raw zone, go straight to landing zone
+async function directUploadFile(input) {
+  const file = input.files[0]; if (!file) return;
+  const st = document.getElementById('upload-status');
+  st.innerHTML = '<span class="spinner"></span> ⚡ Processing directly...';
+  try {
+    const r = await api('/api/files/direct-upload', 'POST', JSON.stringify({filename:file.name}));
+    await fetch(r.upload_url, {method:'PUT', body:file, headers:{'Content-Type':'application/octet-stream'}});
+    st.textContent = '⚡ '+file.name+' → Landing Zone (processing...)';
+    // Lambda triggers on S3 upload, wait a few seconds then refresh
+    setTimeout(()=>{
+      listFiles('landing','landing-files','m-landing');
+      loadAccessControl();
+      st.textContent = '✅ '+file.name+' → Landing Zone';
+    }, 8000);
+  } catch(e) { st.textContent = '❌ '+e.message; }
+  input.value = '';
+}
+
+// Download file
+async function downloadFile(key) {
+  const r = await fetch(API+'/api/files/download?key='+encodeURIComponent(key));
+  const d = await r.json();
+  const a = document.createElement('a'); a.href = d.download_url; a.download = key.split('/').pop(); a.click();
+}
+
+// Delete file
+async function deleteFile(key, zone, cid, mid) {
+  if (!confirm('Delete '+key.split('/').pop()+'?')) return;
+  await fetch(API+'/api/files/delete',{method:'POST',body:JSON.stringify({key})});
+  listFiles(zone, cid, mid);
+}
+
+// Auto-refresh while Glue runs
+let autoRefresh = null;
+function startAutoRefresh() {
+  if (autoRefresh) return;
+  autoRefresh = setInterval(async () => {
+    const d = await api('/api/pipeline/status');
+    if (d.runs?.[0]?.status === 'RUNNING') {
+      document.getElementById('pipeline-status').innerHTML = '<span class="spinner"></span> Glue running...';
+      listFiles('landing','landing-files','m-landing');
+      listFiles('quarantine','quarantine-files','m-quarantine');
+    } else {
+      clearInterval(autoRefresh); autoRefresh = null;
+      document.getElementById('pipeline-status').textContent = '✅ Done';
+      refreshAll();
+    }
+  }, 10000);
+}
+
+// View file with rich rendering + profiling report
+async function viewFile(key) {
+  // Show viewer section and scroll to it
+  document.getElementById('viewer-section').style.display = 'block';
+  document.getElementById('viewer-section').scrollIntoView({behavior:'smooth', block:'start'});
+
+  const el = document.getElementById('file-viewer');
+  const header = document.getElementById('file-viewer-header');
+  const reportEl = document.getElementById('file-report-viewer');
+  el.innerHTML = '<span class="spinner"></span> Loading...';
+  reportEl.innerHTML = '<span class="spinner"></span> Loading report...';
+  header.innerHTML = '';
+
+  // Load file content
+  try {
+    const data = await api('/api/files/view?key=' + encodeURIComponent(key));
+    const fileName = key.split('/').pop();
+
+    if (data.type === 'image') {
+      header.innerHTML = `<div class="viewer-meta"><span class="viewer-tag">🖼️ ${fileName}</span><span class="viewer-tag">${data.ext.toUpperCase()}</span><span class="viewer-tag orange">Image (needs OCR for text extraction)</span></div>`;
+      el.innerHTML = `<div style="text-align:center;padding:10px"><img src="${data.url}" style="max-width:100%;max-height:450px;border-radius:8px;border:1px solid #D1D5DB" alt="${fileName}"/></div>`;
+    } else if (data.type === 'json' && typeof data.content === 'object') {
+      const c = data.content;
+      let tags = `<span class="viewer-tag">📄 ${fileName}</span>`;
+      if (c.content_type) tags += `<span class="viewer-tag">${c.content_type.toUpperCase()}</span>`;
+      if (c.processing?.status === 'processed') tags += `<span class="viewer-tag green">✅ Processed</span>`;
+      if (c.reason) tags += `<span class="viewer-tag red">❌ ${c.reason}</span>`;
+      if (c.language) tags += `<span class="viewer-tag">🌐 ${c.language}</span>`;
+      if (c.word_count) tags += `<span class="viewer-tag">${c.word_count} words</span>`;
+      if (c.char_count) tags += `<span class="viewer-tag">${c.char_count} chars</span>`;
+      if (c.source_metadata?.file_size) {
+        const sz = c.source_metadata.file_size;
+        tags += `<span class="viewer-tag">💾 ${sz > 1024 ? (sz/1024).toFixed(1)+' KB' : sz+' B'}</span>`;
+      }
+      if (c.content_hash) tags += `<span class="viewer-tag">🔑 ${c.content_hash.substring(0,12)}...</span>`;
+      if (c.access_metadata?.dept_id) tags += `<span class="viewer-tag blue">🏢 ${c.access_metadata.dept_id}</span>`;
+      if (c.access_metadata?.sensitivity) {
+        const s = c.access_metadata.sensitivity;
+        const sc = s === 'restricted' ? 'red' : s === 'confidential' ? 'orange' : 'green';
+        tags += `<span class="viewer-tag ${sc}">🔒 ${s}</span>`;
+      }
+      if (c.pii_detected?.length) tags += `<span class="viewer-tag red">⚠️ PII: ${c.pii_detected.join(', ')}</span>`;
+      header.innerHTML = `<div class="viewer-meta">${tags}</div>`;
+
+      // Render EDA section if present
+      let edaHtml = '';
+      if (c.eda && Object.keys(c.eda).length > 0) {
+        edaHtml = '<div style="margin-top:12px;padding:12px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px">';
+        edaHtml += '<h4 style="color:#1F2937;margin-bottom:10px">📊 Exploratory Data Analysis</h4>';
+
+        if (c.eda.basic_statistics && Object.keys(c.eda.basic_statistics).length) {
+          edaHtml += '<div style="margin-bottom:10px"><strong style="color:#059669;font-size:12px">Basic Statistics</strong>';
+          edaHtml += '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:4px">';
+          edaHtml += '<tr style="color:#6B7280;border-bottom:2px solid #E5E7EB"><th style="padding:4px;text-align:left">Column</th><th>Count</th><th>Mean</th><th>Median</th><th>Min</th><th>Max</th><th>Std</th></tr>';
+          for (const [col, s] of Object.entries(c.eda.basic_statistics)) {
+            edaHtml += `<tr style="border-bottom:1px solid #F1F5F9"><td style="padding:4px;color:#1F2937">${col}</td><td style="text-align:center">${s.count}</td><td style="text-align:center">${s.mean}</td><td style="text-align:center">${s.median}</td><td style="text-align:center">${s.min}</td><td style="text-align:center">${s.max}</td><td style="text-align:center">${s.std}</td></tr>`;
+          }
+          edaHtml += '</table></div>';
+        }
+
+        if (c.eda.value_distribution && Object.keys(c.eda.value_distribution).length) {
+          edaHtml += '<div style="margin-bottom:10px"><strong style="color:#059669;font-size:12px">Top Values per Column</strong>';
+          for (const [col, vals] of Object.entries(c.eda.value_distribution)) {
+            if (vals.length > 0) {
+              edaHtml += `<div style="margin:4px 0;font-size:11px"><span style="color:#3B82F6">${col}:</span> `;
+              edaHtml += vals.map(v => `${v.value} <span style="color:#9CA3AF">(${v.count})</span>`).join(', ');
+              edaHtml += '</div>';
+            }
+          }
+          edaHtml += '</div>';
+        }
+
+        if (c.eda.outliers && Object.keys(c.eda.outliers).length) {
+          edaHtml += '<div style="margin-bottom:10px"><strong style="color:#D97706;font-size:12px">⚠️ Outliers Detected</strong>';
+          for (const [col, o] of Object.entries(c.eda.outliers)) {
+            edaHtml += `<div style="font-size:11px;margin:4px 0"><span style="color:#3B82F6">${col}:</span> ${o.count} outliers (bounds: ${o.lower_bound} – ${o.upper_bound}), examples: ${o.examples.join(', ')}</div>`;
+          }
+          edaHtml += '</div>';
+        }
+
+        if (c.eda.correlation && Object.keys(c.eda.correlation).length) {
+          edaHtml += '<div><strong style="color:#059669;font-size:12px">Correlation</strong>';
+          for (const [pair, val] of Object.entries(c.eda.correlation)) {
+            const color = Math.abs(val) > 0.7 ? '#EF4444' : Math.abs(val) > 0.4 ? '#D97706' : '#059669';
+            edaHtml += `<div style="font-size:11px;margin:4px 0"><span style="color:#3B82F6">${pair}:</span> <span style="color:${color}">${val}</span></div>`;
+          }
+          edaHtml += '</div>';
+        }
+
+        edaHtml += '</div>';
+      }
+
+      el.innerHTML = edaHtml + renderReadableJson(data.content);
+    } else {
+      header.innerHTML = `<div class="viewer-meta"><span class="viewer-tag">📄 ${fileName}</span><span class="viewer-tag">Plain Text</span></div>`;
+      el.textContent = typeof data.content === 'string' ? data.content : JSON.stringify(data.content, null, 2);
+    }
+
+    // Load per-file profiling report
+    loadFileReport(fileName, reportEl);
+
+    // Load comparison if it's a landing zone file
+    if (key.startsWith('landing-zone/')) loadComparison(key);
+
+  } catch(e) { el.textContent = 'Error: ' + e.message; header.innerHTML = ''; }
+}
+
+async function loadFileReport(fileName, el) {
+  try {
+    // Strip .json suffix from landing zone files to match report name
+    let baseName = fileName.endsWith('.json') ? fileName.slice(0, -5) : fileName;
+    const reportKey = 'profiling-reports/files/' + baseName.replace(/ /g, '_') + '.report.json';
+    const data = await api('/api/files/view?key=' + encodeURIComponent(reportKey));
+
+    if (data.error || data.type !== 'json') {
+      el.textContent = 'No profiling report available for this file.';
+      return;
+    }
+
+    const fr = data.content;
+    let out = '';
+    const icon = fr.status === 'processed' ? '✅' : '⚠️';
+
+    out += `${icon} FILE PROFILING REPORT\n`;
+    out += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+    out += `File:    ${fr.file_name}\n`;
+    out += `Type:    ${(fr.file_type || '').toUpperCase()}\n`;
+    out += `Size:    ${fr.file_size_readable}\n`;
+    out += `Status:  ${fr.status}\n`;
+
+    if (fr.status === 'processed') {
+      out += `Words:   ${fr.word_count || 0}\n`;
+      out += `Chars:   ${fr.char_count || 0}\n`;
+
+      if (fr.data_quality) {
+        const dq = fr.data_quality;
+        out += `\n📊 DATA QUALITY\n`;
+        out += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+        out += `Completeness:  ${dq.completeness}%\n`;
+        if (dq.total_rows) out += `Rows:          ${dq.total_rows}\n`;
+        if (dq.total_columns) out += `Columns:       ${dq.total_columns}\n`;
+        if (dq.duplicate_rows !== undefined) out += `Duplicates:    ${dq.duplicate_rows}\n`;
+        out += `Has Duplicates: ${dq.has_duplicates ? '⚠️ Yes' : '✅ No'}\n`;
+        if (dq.has_pii?.length) {
+          out += `PII Detected:  ⚠️ ${dq.has_pii.join(', ')}\n`;
+        } else {
+          out += `PII Detected:  ✅ None\n`;
+        }
+      }
+
+      if (fr.schema) {
+        for (const sheet of fr.schema) {
+          out += `\n📋 SCHEMA: ${sheet.sheet}\n`;
+          out += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+          out += `${'Column'.padEnd(30)} ${'Type'.padEnd(8)} ${'Nulls'.padStart(6)} ${'Unique'.padStart(7)} ${'Null%'.padStart(6)}\n`;
+          out += `${'─'.repeat(30)} ${'─'.repeat(8)} ${'─'.repeat(6)} ${'─'.repeat(7)} ${'─'.repeat(6)}\n`;
+          for (const col of sheet.columns || []) {
+            out += `${col.name.padEnd(30)} ${col.type.padEnd(8)} ${String(col.nulls).padStart(6)} ${String(col.unique).padStart(7)} ${String(col.null_pct).padStart(5)}%\n`;
+          }
+        }
+      }
+    } else {
+      out += `\n❌ QUARANTINE REASON\n`;
+      out += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+      out += `${fr.quarantine_reason || 'unknown'}\n`;
+    }
+
+    el.textContent = out;
+  } catch(e) {
+    el.textContent = 'No profiling report available for this file.';
+  }
+}
+
+function syntaxHighlight(json) {
+  json = json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return json.replace(
+    /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+    function(match) {
+      let cls = 'json-num';
+      if (/^"/.test(match)) {
+        if (/:$/.test(match)) {
+          cls = 'json-key';
+          match = match.replace(/:$/, '') + ':';
+        } else {
+          cls = 'json-str';
+          if (match.length > 200) match = '"' + match.slice(1, 150) + '... [truncated]"';
+        }
+      } else if (/true|false/.test(match)) cls = 'json-bool';
+      else if (/null/.test(match)) cls = 'json-null';
+      return '<span class="' + cls + '">' + match + '</span>';
+    }
+  );
+}
+
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderReadableJson(obj) {
+  if (!obj || typeof obj !== 'object') return '<pre>' + syntaxHighlight(JSON.stringify(obj, null, 2)) + '</pre>';
+  let html = '';
+  const simple = {}, nested = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== null && typeof v === 'object') nested[k] = v;
+    else simple[k] = v;
+  }
+  if (Object.keys(simple).length) {
+    html += '<table style="width:100%;border-collapse:collapse;margin-bottom:12px">';
+    for (const [k, v] of Object.entries(simple)) {
+      const val = typeof v === 'string' && v.length > 150 ? v.substring(0, 150) + '...' : v;
+      html += `<tr><td style="padding:4px 8px;color:#059669;font-size:12px;white-space:nowrap;vertical-align:top;width:180px">${k}</td><td style="padding:4px 8px;color:#374151;font-size:12px;word-break:break-word">${escHtml(String(val ?? 'null'))}</td></tr>`;
+    }
+    html += '</table>';
+  }
+  for (const [k, v] of Object.entries(nested)) {
+    const id = 'sec-' + Math.random().toString(36).substr(2, 6);
+    const isArr = Array.isArray(v);
+    const preview = isArr ? `[${v.length} items]` : `{${Object.keys(v).length} fields}`;
+    html += `<div style="margin-bottom:6px">`;
+    html += `<div onclick="var e=document.getElementById('${id}');e.style.display=e.style.display==='none'?'block':'none';this.querySelector('.arrow').textContent=e.style.display==='none'?'▶':'▼'" style="cursor:pointer;padding:6px 8px;background:#EFF6FF;border-radius:4px;font-size:12px"><span class="arrow">▶</span> <span style="color:#059669;font-weight:bold">${k}</span> <span style="color:#6B7280">${preview}</span></div>`;
+    html += `<div id="${id}" style="display:none;padding:8px;border-left:2px solid #E5E7EB;margin-left:12px;margin-top:4px">`;
+    if (isArr && v.length > 0 && typeof v[0] === 'object') {
+      const keys = [...new Set(v.flatMap(i => typeof i === 'object' && i ? Object.keys(i) : []))].slice(0, 10);
+      if (keys.length) {
+        html += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px">';
+        html += '<tr>' + keys.map(h => `<th style="padding:4px 6px;color:#3B82F6;border-bottom:1px solid #333;text-align:left">${h}</th>`).join('') + '</tr>';
+        for (const row of v.slice(0, 50)) {
+          html += '<tr>' + keys.map(h => { let val = row[h] ?? ''; if (typeof val === 'object') val = JSON.stringify(val); val = String(val); if (val.length > 60) val = val.substring(0, 60) + '...'; return `<td style="padding:3px 6px;border-bottom:1px solid #F1F5F9;color:#374151">${escHtml(val)}</td>`; }).join('') + '</tr>';
+        }
+        if (v.length > 50) html += `<tr><td colspan="${keys.length}" style="padding:4px;color:#6B7280">... ${v.length - 50} more</td></tr>`;
+        html += '</table></div>';
+      }
+    } else if (isArr) {
+      html += v.slice(0, 20).map(i => `<div style="padding:2px 0;font-size:11px;color:#374151">• ${escHtml(String(i))}</div>`).join('');
+      if (v.length > 20) html += `<div style="color:#6B7280;font-size:11px">... ${v.length - 20} more</div>`;
+    } else {
+      html += '<table style="width:100%;border-collapse:collapse">';
+      for (const [nk, nv] of Object.entries(v)) { let val = nv; if (typeof val === 'object' && val !== null) val = JSON.stringify(val); val = String(val ?? 'null'); if (val.length > 100) val = val.substring(0, 100) + '...'; html += `<tr><td style="padding:3px 6px;color:#059669;font-size:11px;white-space:nowrap;width:160px">${nk}</td><td style="padding:3px 6px;color:#374151;font-size:11px">${escHtml(val)}</td></tr>`; }
+      html += '</table>';
+    }
+    html += '</div></div>';
+  }
+  return html;
+}
+
+// Trigger G-Drive
+async function triggerGDrive() {
+  const btn = document.getElementById('btn-gdrive');
+  const log = document.getElementById('log-gdrive');
+  btn.disabled = true;
+  log.innerHTML = '<span class="spinner"></span> Invoking Lambda via API Gateway... (takes ~30s)';
+  try {
+    const data = await api('/api/pipeline/gdrive', 'POST');
+    log.textContent = '✅ Done!\n\n' + JSON.stringify(data, null, 2);
+    listFiles('raw', 'raw-files', 'm-raw');
+    startAutoRefresh(); // EventBridge will auto-trigger Glue
+  } catch(e) { log.textContent = '❌ ' + e.message; }
+  btn.disabled = false;
+}
+
+async function triggerGDriveDirect() {
+  const log = document.getElementById('log-gdrive');
+  log.innerHTML = '<span class="spinner"></span> ⚡ G-Drive → Direct to Landing Zone (skip raw)... (takes ~60s)';
+  try {
+    const data = await api('/api/pipeline/gdrive-direct', 'POST');
+    log.textContent = '⚡ Done!\n\n' + JSON.stringify(data, null, 2);
+    listFiles('landing', 'landing-files', 'm-landing');
+    loadAccessControl();
+  } catch(e) { log.textContent = '❌ ' + e.message; }
+}
+
+// Trigger Glue
+async function triggerGlue() {
+  const btn = document.getElementById('btn-glue');
+  const log = document.getElementById('log-glue');
+  btn.disabled = true;
+  log.innerHTML = '<span class="spinner"></span> Starting Glue job via API Gateway...';
+  try {
+    const data = await api('/api/pipeline/glue', 'POST');
+    log.textContent = '✅ Glue job started!\n\n' + JSON.stringify(data, null, 2) + '\n\nAuto-refreshing every 10s...';
+    startAutoRefresh();
+  } catch(e) { log.textContent = '❌ ' + e.message; }
+  btn.disabled = false;
+}
+
+// Check Glue status
+async function checkGlueStatus() {
+  const log = document.getElementById('log-glue');
+  log.innerHTML = '<span class="spinner"></span> Checking...';
+  try {
+    const data = await api('/api/pipeline/status');
+    const run = data.runs[0];
+    if (!run) { log.textContent = 'No runs found.'; return; }
+    const icon = run.status === 'SUCCEEDED' ? '✅' : run.status === 'RUNNING' ? '⏳' : '❌';
+    log.textContent = `${icon} Latest: ${run.status}\nStarted: ${run.started}\nCompleted: ${run.completed}\nError: ${run.error || 'None'}`;
+  } catch(e) { log.textContent = '❌ ' + e.message; }
+}
+
+// Load profiling
+async function loadProfiling() {
+  const summary = document.getElementById('profiling-summary');
+  const details = document.getElementById('profiling-details');
+  summary.innerHTML = '<span class="spinner"></span> Loading...';
+  details.innerHTML = '<span class="spinner"></span> Loading...';
+  try {
+    const r = await api('/api/profiling');
+    if (r.error) { summary.textContent = r.error; details.textContent = 'Run Glue job first.'; return; }
+    const s = r.summary, q = r.data_quality;
+    summary.textContent =
+      `📊 DATA PROFILING SUMMARY\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `Generated: ${r.generated_at}\n\n` +
+      `📁 Total Files:      ${s.total_files}\n` +
+      `✅ Processed:         ${s.processed}\n` +
+      `⚠️ Quarantined:       ${s.quarantined}\n` +
+      `📈 Success Rate:      ${s.success_rate}\n` +
+      `💾 Total Size:        ${s.total_size_readable}\n\n` +
+      `📝 DATA QUALITY\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `Total Words:          ${q.total_words_ingested}\n` +
+      `Total Characters:     ${q.total_chars_ingested}\n` +
+      `Avg Words/Doc:        ${q.avg_word_count}\n` +
+      `Avg Chars/Doc:        ${q.avg_char_count}`;
+
+    const types = Object.entries(r.file_types).map(([k,v]) => `  ${k}: ${v}`).join('\n');
+    const reasons = Object.entries(r.quarantine_reasons).map(([k,v]) => `  ${k}: ${v}`).join('\n');
+    details.textContent =
+      `📂 FILE TYPES\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n${types}\n\n` +
+      `❌ QUARANTINE REASONS\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n${reasons || '  None'}\n\n` +
+      `✅ PROCESSED FILES\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      r.processed_files.map(f => `  ${f.split('/').pop()}`).join('\n') +
+      `\n\n⚠️ QUARANTINED FILES\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      r.quarantined_files.map(f => `  ${f.key.split('/').pop()} → ${f.reason}`).join('\n');
+  } catch(e) { summary.textContent = 'Error: ' + e.message; }
+}
+
+// Load Data Catalog
+async function loadCatalog() {
+  const el = document.getElementById('catalog-view');
+  el.innerHTML = '<span class="spinner"></span> Loading catalog...';
+  try {
+    const data = await api('/api/catalog');
+    if (data.error) { el.textContent = 'Error: ' + data.error; return; }
+    let out = `🗄️ GLUE DATA CATALOG\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+    out += `Database:  ${data.database}\n`;
+    out += `Table:     ${data.table}\n`;
+    out += `Location:  ${data.location}\n`;
+    out += `Records:   ${data.record_count}\n\n`;
+    out += `📋 SCHEMA (${data.columns.length} columns)\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+    out += `${'Column'.padEnd(25)} Type\n${'─'.repeat(25)} ${'─'.repeat(10)}\n`;
+    for (const c of data.columns) {
+      out += `${c.name.padEnd(25)} ${c.type}\n`;
+    }
+    el.textContent = out;
+  } catch(e) { el.textContent = 'Error: ' + e.message; }
+}
+
+// Load pipeline status
+async function loadStatus() {
+  const el = document.getElementById('pipeline-history');
+  el.innerHTML = '<span class="spinner"></span> Loading...';
+  try {
+    const data = await api('/api/pipeline/status');
+    document.getElementById('m-glue').textContent = data.runs.length;
+    el.textContent = data.runs.map((r, i) => {
+      const icon = r.status === 'SUCCEEDED' ? '✅' : r.status === 'RUNNING' ? '⏳' : '❌';
+      return `${icon} Run ${i+1}: ${r.status}  |  ${r.started}  |  ${r.error || 'OK'}`;
+    }).join('\n');
+  } catch(e) { el.textContent = 'Error: ' + e.message; }
+}
+
+// Full pipeline
+// Progress tracker helpers
+var progressStart = 0;
+var progressTimer = null;
+
+function showProgress() {
+  document.getElementById('progress-tracker').style.display = 'block';
+  progressStart = Date.now();
+  resetProgress();
+  progressTimer = setInterval(function() {
+    var elapsed = Math.round((Date.now() - progressStart) / 1000);
+    var min = Math.floor(elapsed / 60);
+    var sec = elapsed % 60;
+    document.getElementById('progress-time').textContent = (min > 0 ? min + 'm ' : '') + sec + 's elapsed';
+  }, 1000);
+}
+
+function hideProgress() {
+  clearInterval(progressTimer);
+  setTimeout(function() { document.getElementById('progress-tracker').style.display = 'none'; }, 3000);
+}
+
+function resetProgress() {
+  ['ps-gdrive','ps-s3','ps-event','ps-glue','ps-landing'].forEach(function(id) {
+    var dot = document.getElementById(id)?.querySelector('.p-dot');
+    if (dot) { dot.className = 'p-dot'; }
+  });
+  document.getElementById('progress-bar').style.width = '0%';
+  document.getElementById('progress-log').innerHTML = '';
+}
+
+function setStep(stepId, state, msg) {
+  var dot = document.getElementById(stepId)?.querySelector('.p-dot');
+  if (dot) dot.className = 'p-dot ' + state;
+  var pcts = {'ps-gdrive':20,'ps-s3':40,'ps-event':60,'ps-glue':80,'ps-landing':100};
+  if (state === 'active' || state === 'done') {
+    document.getElementById('progress-bar').style.width = pcts[stepId] + '%';
+  }
+  if (msg) {
+    var log = document.getElementById('progress-log');
+    var time = new Date().toLocaleTimeString();
+    log.innerHTML += '<div><span style="color:#9CA3AF">' + time + '</span> ' + msg + '</div>';
+    log.scrollTop = log.scrollHeight;
+  }
+}
+
+async function runFullPipeline() {
+  var status = document.getElementById('pipeline-status');
+  showProgress();
+  document.getElementById('progress-title').textContent = '🚀 Pipeline Running...';
+
+  // Step 1: G-Drive Export
+  setStep('ps-gdrive', 'active', '⚡ Starting G-Drive export...');
+  status.innerHTML = '<span class="spinner"></span> Step 1/3: G-Drive export...';
+  try {
+    await triggerGDrive();
+    setStep('ps-gdrive', 'done', '✅ G-Drive export complete');
+  } catch(e) {
+    setStep('ps-gdrive', 'error', '❌ G-Drive export failed: ' + e.message);
+    document.getElementById('progress-title').textContent = '❌ Pipeline Failed';
+    hideProgress();
+    return;
+  }
+
+  // Step 2: S3 Raw Zone
+  setStep('ps-s3', 'done', '✅ Files landed in S3 Raw Zone');
+
+  // Step 3: EventBridge trigger
+  setStep('ps-event', 'active', '🔔 EventBridge detecting new files...');
+  status.innerHTML = '<span class="spinner"></span> Step 2/3: EventBridge triggering Glue...';
+  await new Promise(function(r) { setTimeout(r, 5000); });
+  setStep('ps-event', 'done', '✅ EventBridge triggered Glue job');
+
+  // Step 4: Glue ETL
+  setStep('ps-glue', 'active', '🔧 Glue ETL processing files...');
+  status.innerHTML = '<span class="spinner"></span> Step 2/3: Glue processing...';
+
+  // Poll Glue status
+  var glueComplete = false;
+  for (var i = 0; i < 30; i++) {
+    await new Promise(function(r) { setTimeout(r, 10000); });
+    try {
+      var d = await api('/api/pipeline/status');
+      var latest = d.runs?.[0];
+      if (latest?.status === 'SUCCEEDED') {
+        glueComplete = true;
+        setStep('ps-glue', 'done', '✅ Glue ETL complete — ' + (latest.completed || ''));
+        break;
+      } else if (latest?.status === 'FAILED') {
+        setStep('ps-glue', 'error', '❌ Glue failed: ' + (latest.error || 'unknown'));
+        document.getElementById('progress-title').textContent = '❌ Pipeline Failed at Glue';
+        hideProgress();
+        return;
+      } else {
+        setStep('ps-glue', 'active', '⏳ Glue still running... (' + (i+1)*10 + 's)');
+      }
+    } catch(e) {}
+  }
+
+  if (!glueComplete) {
+    setStep('ps-glue', 'error', '⏰ Glue timeout — check manually');
+    hideProgress();
+    return;
+  }
+
+  // Step 5: Landing Zone
+  setStep('ps-landing', 'active', '📂 Loading results...');
+  status.innerHTML = '<span class="spinner"></span> Step 3/3: Refreshing...';
+  await refreshAll();
+  setStep('ps-landing', 'done', '✅ Results ready in Landing Zone');
+
+  document.getElementById('progress-title').textContent = '✅ Pipeline Complete!';
+  document.getElementById('progress-bar').style.background = '#059669';
+  status.textContent = '✅ Pipeline complete!';
+  hideProgress();
+}
+
+// Load per-file reports
+async function loadFileReports() {
+  const el = document.getElementById('file-reports');
+  el.innerHTML = '<span class="spinner"></span> Loading file reports...';
+  try {
+    const data = await api('/api/profiling/files');
+    if (data.error || !data.file_reports?.length) {
+      el.textContent = 'No file reports found. Run the Glue job first.';
+      return;
+    }
+    let output = '';
+    for (const fr of data.file_reports) {
+      const icon = fr.status === 'processed' ? '✅' : '⚠️';
+      output += `${icon} ${fr.file_name}\n`;
+      output += `   Type: ${fr.file_type.toUpperCase()} | Size: ${fr.file_size_readable} | Status: ${fr.status}\n`;
+
+      if (fr.status === 'processed') {
+        output += `   Words: ${fr.word_count || 0} | Chars: ${fr.char_count || 0}\n`;
+        if (fr.data_quality) {
+          const dq = fr.data_quality;
+          output += `   Completeness: ${dq.completeness}%`;
+          if (dq.total_rows) output += ` | Rows: ${dq.total_rows} | Cols: ${dq.total_columns}`;
+          if (dq.duplicate_rows) output += ` | Duplicates: ${dq.duplicate_rows}`;
+          output += '\n';
+          if (dq.has_pii?.length) output += `   ⚠️ PII Detected: ${dq.has_pii.join(', ')}\n`;
+        }
+        if (fr.schema) {
+          for (const sheet of fr.schema) {
+            output += `   📊 Sheet: ${sheet.sheet}\n`;
+            output += `   Columns:\n`;
+            for (const col of (sheet.columns || []).slice(0, 8)) {
+              output += `     ${col.name.padEnd(30)} ${col.type.padEnd(8)} nulls: ${String(col.nulls).padStart(5)} | unique: ${String(col.unique).padStart(5)} | null%: ${col.null_pct}\n`;
+            }
+            if ((sheet.columns || []).length > 8) output += `     ... and ${sheet.columns.length - 8} more columns\n`;
+          }
+        }
+      } else {
+        output += `   ❌ Reason: ${fr.quarantine_reason || 'unknown'}\n`;
+      }
+      output += '\n';
+    }
+    el.textContent = output;
+  } catch(e) { el.textContent = 'Error: ' + e.message; }
+}
+
+// Data Quality Dashboard (per file)
+let chartOverview, chartCompleteness;
+async function loadQualityDashboard() {
+  try {
+    const data = await fetch(API + '/api/profiling/files').then(r => r.json());
+    if (!data.file_reports?.length) { document.getElementById('quality-cards').innerHTML = '<div style="color:#6B7280;padding:10px">No file reports. Run Glue first.</div>'; return; }
+
+    const files = data.file_reports;
+    const processed = files.filter(f => f.status === 'processed');
+    const quarantined = files.filter(f => f.status !== 'processed');
+
+    // Overview chart: processed vs quarantined with file type breakdown
+    const ov = document.getElementById('chart-overview');
+    if (chartOverview) chartOverview.destroy();
+    const typeGroups = {};
+    files.forEach(f => { const t = (f.file_type||'?').toUpperCase(); typeGroups[t] = (typeGroups[t]||0) + 1; });
+    chartOverview = new Chart(ov, {
+      type: 'bar',
+      data: {
+        labels: Object.keys(typeGroups),
+        datasets: [
+          {label:'Processed', data: Object.keys(typeGroups).map(t => files.filter(f=>(f.file_type||'').toUpperCase()===t && f.status==='processed').length), backgroundColor:'#69f0ae'},
+          {label:'Quarantined', data: Object.keys(typeGroups).map(t => files.filter(f=>(f.file_type||'').toUpperCase()===t && f.status!=='processed').length), backgroundColor:'#ffab40'}
+        ]
+      },
+      options: {plugins:{title:{display:true,text:'Files by Type & Status',color:'#ccc'},legend:{labels:{color:'#ccc'}}},scales:{y:{ticks:{color:'#888'},title:{display:true,text:'Count',color:'#888'}},x:{ticks:{color:'#888'}}}}
+    });
+
+    // Completeness chart: per-file completeness %
+    const cc = document.getElementById('chart-completeness');
+    if (chartCompleteness) chartCompleteness.destroy();
+    const procNames = processed.map(f => f.file_name?.substring(0,20) || '?');
+    const procCompleteness = processed.map(f => f.data_quality?.completeness || 0);
+    const barColors = procCompleteness.map(v => v >= 90 ? '#69f0ae' : v >= 70 ? '#ffab40' : '#ef5350');
+    chartCompleteness = new Chart(cc, {
+      type: 'bar',
+      data: {
+        labels: procNames,
+        datasets: [{label:'Completeness %', data: procCompleteness, backgroundColor: barColors}]
+      },
+      options: {indexAxis:'y',plugins:{title:{display:true,text:'Data Completeness per File',color:'#ccc'},legend:{display:false}},scales:{x:{max:100,ticks:{color:'#888'},title:{display:true,text:'%',color:'#888'}},y:{ticks:{color:'#ccc',font:{size:11}}}}}
+    });
+
+    // Per-file quality cards
+    const cards = document.getElementById('quality-cards');
+    cards.innerHTML = files.map(f => {
+      const isProc = f.status === 'processed';
+      const border = isProc ? '#69f0ae' : '#ffab40';
+      const icon = isProc ? '✅' : '⚠️';
+      const dq = f.data_quality || {};
+      const comp = dq.completeness || 0;
+      const compColor = comp >= 90 ? '#69f0ae' : comp >= 70 ? '#ffab40' : '#ef5350';
+      const pii = (dq.has_pii?.length) ? `<span style="color:#EF4444">⚠️ ${dq.has_pii.join(', ')}</span>` : '<span style="color:#059669">✅ None</span>';
+      const dupes = dq.has_duplicates ? '<span style="color:#F59E0B">⚠️ Yes</span>' : '<span style="color:#059669">✅ No</span>';
+
+      let details = '';
+      if (isProc) {
+        details = `
+          <div style="margin-top:8px;font-size:11px">
+            <div style="margin-bottom:4px">Completeness: <span style="color:${compColor};font-weight:bold">${comp}%</span></div>
+            <div style="background:#222;border-radius:4px;height:8px;margin-bottom:6px"><div style="background:${compColor};height:8px;border-radius:4px;width:${comp}%"></div></div>
+            <div>Words: <b>${f.word_count||0}</b> | Chars: <b>${f.char_count||0}</b></div>
+            ${dq.total_rows ? `<div>Rows: <b>${dq.total_rows}</b> | Cols: <b>${dq.total_columns||0}</b></div>` : ''}
+            <div>PII: ${pii}</div>
+            <div>Duplicates: ${dupes}</div>
+          </div>`;
+      } else {
+        details = `<div style="margin-top:8px;font-size:11px;color:#F59E0B">Reason: ${f.quarantine_reason||'unknown'}</div>`;
+      }
+
+      return `<div style="background:#F9FAFB;border:1px solid ${border};border-radius:8px;padding:12px">
+        <div style="font-size:13px;font-weight:bold">${icon} ${f.file_name||'?'}</div>
+        <div style="font-size:11px;color:#6B7280;margin-top:2px">${(f.file_type||'').toUpperCase()} | ${f.file_size_readable||'?'}</div>
+        ${details}
+      </div>`;
+    }).join('');
+
+  } catch(e) { document.getElementById('quality-cards').innerHTML = '<div style="color:#EF4444">Error: '+e.message+'</div>'; }
+}
+
+// Raw vs Processed comparison
+async function loadComparison(key) {
+  var rawEl = document.getElementById('compare-raw');
+  var procEl = document.getElementById('compare-processed');
+  rawEl.innerHTML = '<span class="spinner"></span> Loading raw...';
+  procEl.innerHTML = '<span class="spinner"></span> Loading processed...';
+  var binaryTypes = ['docx','xlsx','xls','pdf','pptx','png','jpg','jpeg','msg'];
+  try {
+    var procData = await api('/api/files/view?key=' + encodeURIComponent(key));
+    if (procData.type === 'json') {
+      procEl.innerHTML = renderReadableJson(procData.content);
+      var rawKey = procData.content?.source_key || '';
+      var ext = rawKey.split('.').pop().toLowerCase();
+      if (rawKey) {
+        var rawData = await api('/api/files/view?key=' + encodeURIComponent(rawKey));
+        if (rawData.type === 'image') {
+          rawEl.innerHTML = '<div style="text-align:center;padding:10px"><img src="'+rawData.url+'" style="max-width:100%;max-height:280px;border-radius:8px;border:1px solid #ddd"/></div>';
+        } else if (binaryTypes.indexOf(ext) !== -1) {
+          var sz = procData.content?.source_metadata?.file_size || 0;
+          var szStr = sz > 1024 ? (sz/1024).toFixed(1)+' KB' : sz+' B';
+          var icon = ext==='pdf'?'📝':ext==='docx'?'📘':(ext==='xlsx'||ext==='xls')?'📗':ext==='pptx'?'📙':'📄';
+          rawEl.innerHTML = '<div style="text-align:center;padding:20px;color:#6B7280"><div style="font-size:32px;margin-bottom:8px">'+icon+'</div><div style="font-size:14px;font-weight:600;color:#1F2937">'+rawKey.split('/').pop()+'</div><div style="font-size:12px;margin-top:4px">'+ext.toUpperCase()+' • '+szStr+'</div><div style="font-size:11px;margin-top:8px;color:#9CA3AF">Binary file — view processed output on the right →</div></div>';
+        } else {
+          var text = typeof rawData.content === 'string' ? rawData.content : JSON.stringify(rawData.content, null, 2);
+          rawEl.textContent = text.length > 5000 ? text.substring(0, 5000) + '\n\n... [truncated]' : text;
+        }
+      } else { rawEl.innerHTML = '<div style="padding:10px;color:#9CA3AF">Raw file path not found.</div>'; }
+    } else { procEl.innerHTML = '<div style="padding:10px;color:#9CA3AF">Not a JSON file.</div>'; rawEl.innerHTML = '<div style="padding:10px;color:#9CA3AF">Select a landing zone file.</div>'; }
+  } catch(e) { rawEl.textContent = 'Error: ' + e.message; procEl.textContent = 'Error: ' + e.message; }
+}
+
+// Pipeline flow animation
+const flowSteps = ['fn-source','fn-lambda','fn-raw','fn-event','fn-glue','fn-validate','fn-extract','fn-profile','fn-landing'];
+let flowInterval = null;
+function animateFlow() {
+  if (flowInterval) { clearInterval(flowInterval); flowInterval = null; resetFlow(); return; }
+  let step = 0;
+  resetFlow();
+  flowInterval = setInterval(() => {
+    if (step > 0) document.getElementById(flowSteps[step-1])?.classList.replace('active','done');
+    if (step < flowSteps.length) {
+      document.getElementById(flowSteps[step])?.classList.add('active');
+      step++;
+    } else {
+      clearInterval(flowInterval); flowInterval = null;
+    }
+  }, 800);
+}
+function resetFlow() { flowSteps.forEach(id => { const el = document.getElementById(id); if(el){el.classList.remove('active','done');} }); }
+
+// Schedule toggle
+let scheduleEnabled = false;
+async function loadScheduleStatus() {
+  try {
+    const data = await api('/api/pipeline/schedule');
+    scheduleEnabled = data.schedule === 'enabled';
+    const btn = document.getElementById('btn-schedule');
+    btn.textContent = scheduleEnabled ? '⏰ Schedule: ON (6h)' : '⏰ Schedule: OFF';
+    btn.style.background = scheduleEnabled ? '#1b5e20' : '#b71c1c';
+  } catch(e) {}
+}
+async function toggleSchedule() {
+  const action = scheduleEnabled ? 'disable' : 'enable';
+  await fetch(API + '/api/pipeline/schedule', {
+    method: 'POST', body: JSON.stringify({action})
+  });
+  await loadScheduleStatus();
+}
+
+// Refresh all
+async function refreshAll() {
+  listFiles('raw', 'raw-files', 'm-raw');
+  listFiles('landing', 'landing-files', 'm-landing');
+  listFiles('quarantine', 'quarantine-files', 'm-quarantine');
+  loadStatus();
+  loadScheduleStatus();
+  loadAccessControl();
+}
+
+// Show API endpoints
+document.getElementById('api-info').textContent =
+  `Base URL: ${API}\n\n` +
+  `GET  /api/files/raw          → List raw zone files\n` +
+  `GET  /api/files/landing      → List landing zone files\n` +
+  `GET  /api/files/quarantine   → List quarantined files\n` +
+  `GET  /api/files/view?key=    → View file contents\n` +
+  `GET  /api/profiling          → Data profiling report\n` +
+  `GET  /api/profiling/files    → Per-file profiling reports\n` +
+  `GET  /api/access             → Dynamic access metadata\n` +
+  `GET  /api/pipeline/status    → Glue job run history\n` +
+  `POST /api/pipeline/gdrive    → Trigger G-Drive export\n` +
+  `POST /api/pipeline/glue      → Trigger Glue preprocessing`;
+
+async function loadAnalyticsDashboard() {
+  const summaryEl = document.getElementById('analytics-summary');
+  const tableEl = document.getElementById('analytics-file-table');
+  const deptEl = document.getElementById('analytics-dept');
+  const sensEl = document.getElementById('analytics-sensitivity');
+  const piiEl = document.getElementById('analytics-pii');
+
+  summaryEl.innerHTML = '<span class="spinner"></span>';
+  tableEl.innerHTML = '<span class="spinner"></span>';
+
+  try {
+    // Fetch all landing zone files
+    const data = await api('/api/files/landing');
+    const files = data.files || [];
+    if (!files.length) { tableEl.innerHTML = 'No files yet. Run the pipeline first.'; return; }
+
+    // Fetch each file's content for analysis
+    const fileData = [];
+    for (const f of files) {
+      try {
+        const d = await api('/api/files/view?key=' + encodeURIComponent(f.key));
+        if (d.type === 'json' && d.content) fileData.push(d.content);
+      } catch(e) {}
+    }
+
+    // Summary cards
+    const totalFiles = fileData.length;
+    const totalWords = fileData.reduce((s, f) => s + (f.word_count || 0), 0);
+    const totalChars = fileData.reduce((s, f) => s + (f.char_count || 0), 0);
+    const piiFiles = fileData.filter(f => f.pii_detected?.length > 0).length;
+    const types = {};
+    fileData.forEach(f => { types[f.content_type] = (types[f.content_type] || 0) + 1; });
+
+    summaryEl.innerHTML = [
+      {val: totalFiles, lbl: 'Total Files', color: '#00D09C'},
+      {val: totalWords.toLocaleString(), lbl: 'Total Words', color: '#3B82F6'},
+      {val: totalChars.toLocaleString(), lbl: 'Total Characters', color: '#6B7280'},
+      {val: piiFiles, lbl: 'Files with PII', color: piiFiles > 0 ? '#EF4444' : '#00D09C'},
+      {val: Object.keys(types).length, lbl: 'File Types', color: '#7C3AED'},
+    ].map(c => `<div class="metric"><div class="val" style="color:${c.color}">${c.val}</div><div class="lbl">${c.lbl}</div></div>`).join('');
+
+    // Per-file table
+    let html = '<table style="width:100%;border-collapse:collapse">';
+    html += '<tr style="border-bottom:2px solid #E5E7EB;color:#6B7280;font-size:11px"><th style="padding:6px;text-align:left">File</th><th>Type</th><th>Words</th><th>Dept</th><th>Sensitivity</th><th>PII</th><th>EDA</th></tr>';
+    for (const f of fileData) {
+      const a = f.access_metadata || {};
+      const s = a.sensitivity || 'internal';
+      const sc = s === 'restricted' ? '#EF4444' : s === 'confidential' ? '#D97706' : '#059669';
+      const sb = s === 'restricted' ? '#FEE2E2' : s === 'confidential' ? '#FFF7ED' : '#E6FBF5';
+      const pii = (f.pii_detected || []).join(', ') || '—';
+      const hasEda = f.eda && Object.keys(f.eda).length > 0;
+      html += `<tr style="border-bottom:1px solid #F1F5F9">` +
+        `<td style="padding:6px;color:#1F2937">${f.file_name}</td>` +
+        `<td style="padding:6px"><span class="viewer-tag">${(f.content_type||'').toUpperCase()}</span></td>` +
+        `<td style="padding:6px;text-align:center">${(f.word_count||0).toLocaleString()}</td>` +
+        `<td style="padding:6px"><span class="viewer-tag blue">${a.dept_id||'—'}</span></td>` +
+        `<td style="padding:6px"><span style="color:${sc};background:${sb};padding:2px 6px;border-radius:4px;font-size:11px">${s}</span></td>` +
+        `<td style="padding:6px;font-size:11px;color:${pii!=='—'?'#EF4444':'#9CA3AF'}">${pii}</td>` +
+        `<td style="padding:6px">${hasEda?'<span class="viewer-tag green">✅ Yes</span>':'<span class="viewer-tag">—</span>'}</td></tr>`;
+    }
+    html += '</table>';
+    tableEl.innerHTML = html;
+
+    // Department distribution
+    const depts = {};
+    fileData.forEach(f => { const d = f.access_metadata?.dept_id || 'unknown'; depts[d] = (depts[d]||0)+1; });
+    deptEl.innerHTML = Object.entries(depts).sort((a,b)=>b[1]-a[1]).map(([d,c]) =>
+      `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><div style="width:${Math.round(c/totalFiles*100)}%;min-width:20px;height:24px;background:#00D09C;border-radius:4px;display:flex;align-items:center;padding:0 8px;font-size:11px;color:#fff">${c}</div><span style="font-size:12px;color:#374151">${d}</span></div>`
+    ).join('');
+
+    // Sensitivity breakdown
+    const sens = {};
+    fileData.forEach(f => { const s = f.access_metadata?.sensitivity || 'internal'; sens[s] = (sens[s]||0)+1; });
+    const sensColors = {internal:'#059669',confidential:'#D97706',restricted:'#EF4444'};
+    sensEl.innerHTML = Object.entries(sens).map(([s,c]) =>
+      `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><div style="width:${Math.round(c/totalFiles*100)}%;min-width:20px;height:24px;background:${sensColors[s]||'#6B7280'};border-radius:4px;display:flex;align-items:center;padding:0 8px;font-size:11px;color:#fff">${c}</div><span style="font-size:12px;color:#374151">${s}</span></div>`
+    ).join('');
+
+    // PII summary
+    const piiTypes = {};
+    fileData.forEach(f => (f.pii_detected||[]).forEach(p => { piiTypes[p] = (piiTypes[p]||0)+1; }));
+    if (Object.keys(piiTypes).length) {
+      piiEl.innerHTML = Object.entries(piiTypes).map(([p,c]) =>
+        `<span style="display:inline-block;margin:4px;padding:4px 12px;background:#FEE2E2;color:#EF4444;border-radius:8px;font-size:12px">⚠️ ${p}: ${c} file${c>1?'s':''}</span>`
+      ).join('');
+    } else {
+      piiEl.innerHTML = '<span style="color:#059669;font-size:12px">✅ No PII detected in any files</span>';
+    }
+
+
+    // Access distribution
+    var accessEl = document.getElementById('analytics-access');
+    if (accessEl) {
+      var owners = {};
+      var sharedFiles = [];
+      fileData.forEach(function(f) {
+        var a = f.access_metadata || {};
+        var owner = a.owner_email || 'unknown';
+        owners[owner] = (owners[owner]||0)+1;
+        var al = a.access_list || [];
+        if (al.length > 1) sharedFiles.push({name: f.file_name, count: al.length, users: al});
+      });
+      var ah = '<div style="font-size:11px;font-weight:600;color:#6B7280;margin-bottom:6px">Files per Owner</div>';
+      Object.entries(owners).forEach(function(e) {
+        ah += '<div style="display:flex;align-items:center;gap:8px;margin:3px 0"><div style="width:'+Math.round(e[1]/totalFiles*100)+'%;min-width:20px;height:22px;background:#3B82F6;border-radius:4px;display:flex;align-items:center;padding:0 8px;font-size:11px;color:#fff">'+e[1]+'</div><span style="font-size:11px;color:#374151">'+e[0]+'</span></div>';
+      });
+      if (sharedFiles.length) {
+        ah += '<div style="font-size:11px;font-weight:600;color:#6B7280;margin:10px 0 6px">Shared Files ('+sharedFiles.length+')</div>';
+        sharedFiles.forEach(function(f) {
+          ah += '<div style="margin:3px 0;font-size:11px"><span style="color:#1F2937">'+f.name+'</span> <span style="color:#9CA3AF">→ '+f.count+' users</span></div>';
+        });
+      }
+      accessEl.innerHTML = ah;
+    }
+
+    // Dept-Sensitivity chart
+    var dsc = document.getElementById('chart-dept-sensitivity');
+    if (dsc) {
+      if (dsc._chart) dsc._chart.destroy();
+      var deptSens = {};
+      fileData.forEach(function(f) {
+        var dept = (f.access_metadata||{}).dept_id || 'unknown';
+        var sens = (f.access_metadata||{}).sensitivity || 'internal';
+        if (!deptSens[dept]) deptSens[dept] = {internal:0,confidential:0,restricted:0};
+        deptSens[dept][sens] = (deptSens[dept][sens]||0)+1;
+      });
+      var deptLabels = Object.keys(deptSens);
+      dsc._chart = new Chart(dsc, {
+        type: 'bar',
+        data: {
+          labels: deptLabels,
+          datasets: [
+            {label:'Internal',data:deptLabels.map(function(d){return deptSens[d].internal||0}),backgroundColor:'#059669'},
+            {label:'Confidential',data:deptLabels.map(function(d){return deptSens[d].confidential||0}),backgroundColor:'#D97706'},
+            {label:'Restricted',data:deptLabels.map(function(d){return deptSens[d].restricted||0}),backgroundColor:'#EF4444'}
+          ]
+        },
+        options: {plugins:{legend:{position:'bottom',labels:{font:{size:10}}}},scales:{x:{stacked:true,ticks:{font:{size:10}}},y:{stacked:true,beginAtZero:true}}}
+      });
+    }
+
+    // Charts
+    loadAnalyticsCharts(types, fileData);
+
+  } catch(e) { tableEl.innerHTML = `<span style="color:#EF4444">Error: ${e.message}</span>`; }
+}
+
+function loadAnalyticsCharts(types, fileData) {
+  // File types chart
+  const ctx1 = document.getElementById('chart-overview');
+  if (ctx1._chart) ctx1._chart.destroy();
+  ctx1._chart = new Chart(ctx1, {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(types).map(t => t.toUpperCase()),
+      datasets: [{data: Object.values(types), backgroundColor: ['#00D09C','#3B82F6','#F59E0B','#EF4444','#7C3AED','#6B7280','#EC4899','#14B8A6']}]
+    },
+    options: {plugins:{legend:{position:'bottom',labels:{font:{size:11}}}}}
+  });
+
+  // Quality chart
+  const ctx2 = document.getElementById('chart-completeness');
+  if (ctx2._chart) ctx2._chart.destroy();
+  const names = fileData.map(f => (f.file_name||'').substring(0,15));
+  const words = fileData.map(f => f.word_count || 0);
+  ctx2._chart = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: names,
+      datasets: [{label:'Word Count',data:words,backgroundColor:'#00D09C'}]
+    },
+    options: {plugins:{legend:{display:false}},scales:{y:{beginAtZero:true},x:{ticks:{font:{size:10}}}}}
+  });
+}
+
+// Share tab
+let selectedShareFiles = new Set();
+
+async function loadShareFiles() {
+  const el = document.getElementById('share-file-list');
+  el.innerHTML = '<span class="spinner"></span> Loading...';
+  try {
+    const data = await api('/api/files/landing');
+    const files = data.files || [];
+    if (!files.length) { el.innerHTML = '<span style="color:#6B7280">No files available.</span>'; return; }
+
+    // Group by folder
+    const folders = {};
+    for (const f of files) {
+      const parts = f.name.split('/');
+      const folder = parts.length > 1 ? parts.slice(0, -1).join('/') : 'Root';
+      if (!folders[folder]) folders[folder] = [];
+      folders[folder].push(f);
+    }
+
+    let html = '';
+    for (const [folder, fls] of Object.entries(folders)) {
+      html += `<div style="margin-bottom:10px">`;
+      html += `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">`;
+      html += `<input type="checkbox" onchange="toggleFolder(this,'${folder}')" style="cursor:pointer">`;
+      html += `<span style="font-size:12px;font-weight:600;color:#1F2937">📁 ${folder}</span>`;
+      html += `<span style="font-size:10px;color:#9CA3AF">(${fls.length} files)</span></div>`;
+      for (const f of fls) {
+        const fname = f.name.split('/').pop();
+        const checked = selectedShareFiles.has(f.key) ? 'checked' : '';
+        html += `<div style="padding:3px 0 3px 24px;font-size:11px;display:flex;align-items:center;gap:6px">`;
+        html += `<input type="checkbox" ${checked} data-folder="${folder}" data-key="${f.key}" onchange="toggleShareFile(this)" style="cursor:pointer">`;
+        html += `<span style="color:#374151">${fname}</span>`;
+        if (f.sensitivity) {
+          const sc = f.sensitivity === 'restricted' ? '#EF4444' : f.sensitivity === 'confidential' ? '#D97706' : '#059669';
+          html += `<span style="color:${sc};font-size:10px">(${f.sensitivity})</span>`;
+        }
+        html += `</div>`;
+      }
+      html += `</div>`;
+    }
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = `<span style="color:#EF4444">${e.message}</span>`; }
+}
+
+function toggleShareFile(cb) {
+  if (cb.checked) selectedShareFiles.add(cb.dataset.key);
+  else selectedShareFiles.delete(cb.dataset.key);
+  updateShareSelected();
+}
+
+function toggleFolder(cb, folder) {
+  document.querySelectorAll(`input[data-folder="${folder}"]`).forEach(c => {
+    c.checked = cb.checked;
+    if (cb.checked) selectedShareFiles.add(c.dataset.key);
+    else selectedShareFiles.delete(c.dataset.key);
+  });
+  updateShareSelected();
+}
+
+function updateShareSelected() {
+  const el = document.getElementById('share-selected');
+  const n = selectedShareFiles.size;
+  el.innerHTML = n > 0
+    ? `<span style="color:#00D09C;font-weight:600">${n} file${n>1?'s':''} selected</span>`
+    : 'Select files from the left to share';
+}
+
+async function shareFiles() {
+  const user = document.getElementById('share-user').value;
+  const role = document.getElementById('share-role').value;
+  const statusEl = document.getElementById('share-status');
+
+  if (!user) { statusEl.innerHTML = '<span style="color:#EF4444">Select a user</span>'; return; }
+  if (!selectedShareFiles.size) { statusEl.innerHTML = '<span style="color:#EF4444">Select files to share</span>'; return; }
+
+  statusEl.innerHTML = '<span class="spinner"></span> Sharing...';
+
+  try {
+    const data = await api('/api/files/share', 'POST', JSON.stringify({
+      keys: Array.from(selectedShareFiles),
+      share_with: user,
+      role: role
+    }));
+    statusEl.innerHTML = `<span style="color:#00D09C">✅ Shared ${data.shared} files with ${user}</span>`;
+
+    // Add to history
+    const histEl = document.getElementById('share-history');
+    const time = new Date().toLocaleTimeString();
+    const entry = `[${time}] ${currentUser} shared ${data.shared} files with ${user} (${role})\n`;
+    histEl.textContent = entry + histEl.textContent;
+
+    selectedShareFiles.clear();
+    loadShareFiles();
+    loadAccessControl();
+  } catch(e) { statusEl.innerHTML = `<span style="color:#EF4444">Error: ${e.message}</span>`; }
+}
+
+// Load share tab when switching to it
+const origSwitchTab = switchTab;
+switchTab = function(name) {
+  origSwitchTab(name);
+  if (name === 'share') loadShareFiles();
+  if (name === 'analytics') loadAnalyticsDashboard();
+};
+
+async function loadAccessControl() {
+  const el = document.getElementById('access-table');
+  el.innerHTML = '<span class="spinner"></span> Loading...';
+  try {
+    const data = await api('/api/access');
+    const docs = data.documents || [];
+    if (!docs.length) { el.innerHTML = '<span style="color:#6B7280">No access metadata yet. Run the pipeline first.</span>'; return; }
+    let html = '<table style="width:100%;border-collapse:collapse;font-size:12px">';
+    html += '<tr style="border-bottom:2px solid #E5E7EB;color:#6B7280;text-align:left">' +
+      '<th style="padding:8px">File</th>' +
+      '<th style="padding:8px">Owner</th>' +
+      '<th style="padding:8px">Org</th>' +
+      '<th style="padding:8px">Dept</th>' +
+      '<th style="padding:8px">Classification</th>' +
+      '<th style="padding:8px">Access Users</th>' +
+      '<th style="padding:8px">Last Synced</th></tr>';
+    for (const doc of docs) {
+      const users = (doc.access_users || []).filter(u => u !== '_none_').join(', ') || '—';
+      const groups = (doc.access_groups || []).filter(g => g !== '_none_').join(', ') || '—';
+      const cls = doc.classification || 'internal';
+      const clsColor = cls === 'restricted' ? '#EF4444' : cls === 'confidential' ? '#D97706' : '#059669';
+      const clsBg = cls === 'restricted' ? '#FEE2E2' : cls === 'confidential' ? '#FFF7ED' : '#E6FBF5';
+      const synced = doc.last_synced_at ? new Date(doc.last_synced_at).toLocaleString() : '—';
+      html += `<tr style="border-bottom:1px solid #F1F5F9">` +
+        `<td style="padding:8px;color:#1F2937">${doc.file_name || '—'}</td>` +
+        `<td style="padding:8px;color:#6B7280">${doc.owner || '—'}</td>` +
+        `<td style="padding:8px;color:#7C3AED">${doc.org_id || '—'}</td>` +
+        `<td style="padding:8px;color:#3B82F6">${doc.dept_id || groups}</td>` +
+        `<td style="padding:8px"><span style="color:${clsColor};background:${clsBg};padding:2px 8px;border-radius:4px;font-size:11px">${cls}</span></td>` +
+        `<td style="padding:8px;color:#6B7280;font-size:11px">${users}</td>` +
+        `<td style="padding:8px;color:#9CA3AF;font-size:11px">${synced}</td></tr>`;
+    }
+    html += '</table>';
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = `<span style="color:#EF4444">Error: ${e.message}</span>`; }
+}
+
+// refreshAll called from auth logic above
+</script>
+</body>
+</html>
+      </div>
+
+
+    </div>
+</div>
+<div style="display:none"><div id="pipeline-history"></div><div id="catalog-view"></div><div id="api-info"></div><div id="profiling-summary"></div><div id="profiling-details"></div><div id="file-reports"></div><div id="quality-cards"></div></div>
+
+<script>
+// Tab switching

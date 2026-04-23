@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DIL — Architecture & Implementation Overview</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:#F7F9FB;color:#1F2937;line-height:1.6}
+.header{background:linear-gradient(135deg,#1F2937,#374151);padding:20px 30px;color:#fff}
+.header h1{font-size:22px}.header p{font-size:12px;color:#9CA3AF;margin-top:4px}
+.nav{display:flex;gap:8px;padding:12px 30px;background:#fff;border-bottom:1px solid #E5E7EB;flex-wrap:wrap}
+.nb{padding:8px 16px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:6px;color:#6B7280;cursor:pointer;font-size:12px}
+.nb:hover{border-color:#3B82F6;color:#3B82F6}.nb.active{background:#EFF6FF;border-color:#3B82F6;color:#3B82F6}
+.content{padding:30px;max-width:1200px;margin:0 auto}
+.sec{display:none}.sec.active{display:block}
+h2{font-size:18px;color:#3B82F6;margin-bottom:16px;padding-bottom:8px;border-bottom:1px solid #E5E7EB}
+h3{font-size:14px;color:#374151;margin:16px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px}
+th{background:#F9FAFB;padding:8px 12px;text-align:left;color:#3B82F6;border-bottom:1px solid #E5E7EB}
+td{padding:8px 12px;border-bottom:1px solid #F1F5F9}
+tr:hover td{background:#F9FAFB}
+.cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:20px}
+.cd{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05)}
+.cd h4{color:#3B82F6;font-size:13px;margin-bottom:6px}.cd p{font-size:12px;color:#6B7280}
+.tag{display:inline-block;background:#EFF6FF;padding:2px 8px;border-radius:4px;font-size:11px;color:#3B82F6;margin:2px}
+.tag.g{background:#E6FBF5;color:#059669}.tag.o{background:#FFF7ED;color:#F59E0B}.tag.r{background:#FEE2E2;color:#EF4444}
+pre{background:#F9FAFB;border:1px solid #E5E7EB;border-radius:6px;padding:12px;font-size:12px;overflow-x:auto;color:#374151;margin:8px 0 16px}
+.live{color:#059669;font-weight:600}.planned{color:#9CA3AF}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600}
+.badge.live{background:#E6FBF5;color:#059669}.badge.wip{background:#FFF7ED;color:#F59E0B}.badge.plan{background:#F3F4F6;color:#9CA3AF}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>🏗️ Data Intelligence Layer — Comprinno</h1>
+<p>Secure RAG Data Pipeline on AWS | Architecture & Implementation Overview | Updated: April 2026</p>
+</div>
+<div class="nav" id="nav"></div>
+<div class="content" id="content"></div>
+
+<script>
+const tabs = [
+  {id:'overview',icon:'🏠',title:'Overview'},
+  {id:'arch',icon:'🏗️',title:'Architecture'},
+  {id:'path1',icon:'📦',title:'Path 1: Storage'},
+  {id:'path2',icon:'⚡',title:'Path 2: Transit'},
+  {id:'preprocessing',icon:'🔧',title:'Preprocessing'},
+  {id:'auth',icon:'🔐',title:'Auth & Access'},
+  {id:'security',icon:'🛡️',title:'Security'},
+  {id:'infra',icon:'☁️',title:'Infrastructure'},
+  {id:'dashboard',icon:'📊',title:'Dashboard'},
+  {id:'api',icon:'🔌',title:'API Endpoints'},
+  {id:'stages',icon:'🗺️',title:'Roadmap'}
+];
+
+const sections = {
+overview: `<h2>🏠 Project Overview</h2>
+<div class="cg">
+<div class="cd"><h4>Purpose</h4><p>Systematically collect, assess, and organize client data from Google Drive so it can be effectively used to design scalable AI and data science solutions.</p></div>
+<div class="cd"><h4>Organization</h4><p>Comprinno Technologies — AWS Partner</p></div>
+<div class="cd"><h4>Data Source</h4><p>Google Drive (S3 and SQL adapters planned)</p></div>
+<div class="cd"><h4>Region</h4><p>ap-south-1 (Mumbai)</p></div>
+</div>
+<h3>Pipeline Summary</h3>
+<table><tr><th>Feature</th><th>Status</th><th>Details</th></tr>
+<tr><td>Path 1: Storage Pipeline</td><td><span class="badge live">LIVE</span></td><td>G-Drive → S3 Raw → Glue ETL → Landing Zone</td></tr>
+<tr><td>Path 2: Transit Pipeline</td><td><span class="badge live">LIVE</span></td><td>G-Drive → In-Memory Processing → Landing Zone (no raw storage)</td></tr>
+<tr><td>User-Scoped Processing</td><td><span class="badge live">LIVE</span></td><td>Non-admin users only process files they have access to</td></tr>
+<tr><td>Authentication</td><td><span class="badge live">LIVE</span></td><td>Cognito JWT with team-based data isolation</td></tr>
+<tr><td>Dashboard</td><td><span class="badge live">LIVE</span></td><td>27+ features — analytics, file viewer, profiling, admin controls</td></tr>
+<tr><td>Stage 2: Enrichment</td><td><span class="badge plan">PLANNED</span></td><td>Classification, tagging, embeddings</td></tr>
+<tr><td>Stage 3: Retrieval</td><td><span class="badge plan">PLANNED</span></td><td>Secure vector search, RAG integration</td></tr>
+<tr><td>Stage 4: Guardrails</td><td><span class="badge plan">PLANNED</span></td><td>PII masking, output validation, audit logging</td></tr>
+</table>`,
+
+arch: `<h2>🏗️ Architecture</h2>
+<h3>4-Stage Pipeline</h3>
+<pre>
+Stage 1: INGESTION (LIVE)
+  ┌─────────────────────────────────────────────────────────────────┐
+  │  Path 1 (Storage):                                              │
+  │  Google Drive → Lambda → S3 Raw Zone → EventBridge → Glue ETL  │
+  │                                         → S3 Landing Zone       │
+  │                                         → S3 Quarantine         │
+  │                                                                 │
+  │  Path 2 (Transit):                                              │
+  │  Google Drive → Lambda (in-memory) → S3 Landing Zone Transit    │
+  │                 (no raw storage)                                 │
+  └─────────────────────────────────────────────────────────────────┘
+
+Stage 2: ENRICHMENT (PLANNED)
+  Landing Zone → Classification → Tagging → Embeddings
+
+Stage 3: RETRIEVAL (PLANNED)
+  Embeddings → Vector DB → Secure Search → RAG
+
+Stage 4: GUARDRAILS (PLANNED)
+  PII Masking → Output Validation → Audit Logging
+</pre>
+<h3>Data Flow</h3>
+<table><tr><th>Zone</th><th>Prefix</th><th>Purpose</th></tr>
+<tr><td>Raw Zone</td><td>google-drive-export/</td><td>Original files from G-Drive (Path 1 only)</td></tr>
+<tr><td>Landing Zone</td><td>landing-zone/</td><td>Processed JSON from Path 1 (Glue)</td></tr>
+<tr><td>Landing Zone Transit</td><td>landing-zone-transit/</td><td>Processed JSON from Path 2 (Lambda)</td></tr>
+<tr><td>Quarantine</td><td>quarantine/</td><td>Failed/unsupported files</td></tr>
+<tr><td>Profiling Reports</td><td>profiling-reports/</td><td>Overall + per-file quality reports</td></tr>
+</table>`,
+
+path1: `<h2>📦 Path 1: Storage Pipeline</h2>
+<pre>Google Drive → Lambda (Node.js) → S3 Raw Zone → EventBridge → Glue ETL → Landing Zone / Quarantine</pre>
+<h3>Step 1: Google Drive Export Lambda</h3>
+<table><tr><th>Property</th><th>Value</th></tr>
+<tr><td>Function</td><td>google-drive-to-s3-export</td></tr>
+<tr><td>Runtime</td><td>Node.js 20.x</td></tr>
+<tr><td>Memory / Timeout</td><td>512 MB / 15 min</td></tr>
+<tr><td>Features</td><td>Recursive folder scan, dedup (modified-time check), access metadata capture from Drive permissions</td></tr>
+<tr><td>Secrets</td><td>OAuth credentials from Secrets Manager (env vars)</td></tr>
+</table>
+<h3>Step 2: EventBridge Auto-Trigger</h3>
+<p>Rule <code>dfl-s3-to-glue-trigger</code> detects new objects in <code>google-drive-export/</code> prefix and invokes <code>dfl-glue-trigger</code> Lambda, which starts the Glue job.</p>
+<h3>Step 3: Glue ETL Preprocessing</h3>
+<table><tr><th>Property</th><th>Value</th></tr>
+<tr><td>Job</td><td>dfl-preprocessing (Python Shell, Glue 3.0)</td></tr>
+<tr><td>Timeout</td><td>60 min (Glue timeout reduced from 48hrs)</td></tr>
+<tr><td>MaxRetries</td><td>1 (auto-retry on failure)</td></tr>
+<tr><td>File Types</td><td>14 types: TXT, CSV, JSON, HTML, XLSX, XLS, PDF, DOCX, PPTX, XML, MD, YAML/LOG, RTF, PNG/JPG (OCR)</td></tr>
+<tr><td>Output</td><td>Processed JSON → landing-zone/ | Failed → quarantine/</td></tr>
+</table>`,
+
+path2: `<h2>⚡ Path 2: Transit Pipeline</h2>
+<pre>Google Drive → Lambda (Python, in-memory) → Landing Zone Transit (no raw storage)</pre>
+<h3>Key Difference from Path 1</h3>
+<table><tr><th>Feature</th><th>Path 1 (Storage)</th><th>Path 2 (Transit)</th></tr>
+<tr><td>Raw file storage</td><td>✅ S3 Raw Zone</td><td>❌ None (in-memory only)</td></tr>
+<tr><td>Processing engine</td><td>AWS Glue ETL</td><td>Lambda (single function)</td></tr>
+<tr><td>EDA</td><td>Basic metadata</td><td>Full: column stats, distributions, completeness</td></tr>
+<tr><td>Profiling reports</td><td>✅ Overall + per-file</td><td>✅ Overall + per-file</td></tr>
+<tr><td>Auto-cleans Raw Zone</td><td>No</td><td>✅ Yes — clears raw + quarantine on every run</td></tr>
+<tr><td>User-scoped</td><td>No (processes all)</td><td>✅ Yes — only processes files user has access to</td></tr>
+<tr><td>processing_path tag</td><td>"storage"</td><td>"transit"</td></tr>
+</table>
+<h3>Transit Lambda</h3>
+<table><tr><th>Property</th><th>Value</th></tr>
+<tr><td>Function</td><td>dfl-transit-processor</td></tr>
+<tr><td>Runtime</td><td>Python 3.12</td></tr>
+<tr><td>Memory / Timeout</td><td>1024 MB / 15 min</td></tr>
+<tr><td>Dependencies</td><td>google-api-python-client, openpyxl, pypdf, python-docx, python-pptx</td></tr>
+<tr><td>Secrets</td><td>OAuth credentials from Secrets Manager (env vars)</td></tr>
+</table>
+<h3>EDA Output (CSV/XLSX example)</h3>
+<pre>{
+  "eda": {
+    "type": "tabular",
+    "row_count": 10,
+    "column_count": 7,
+    "completeness": 100.0,
+    "columns": [
+      {"name": "Contract_Value", "type": "numeric", "min": 2800000, "max": 6500000, "mean": 4160000, "median": 4100000},
+      {"name": "Email", "type": "string", "nulls": 0, "unique": 10, "top_values": [...]}
+    ]
+  }
+}</pre>`,
+
+preprocessing: `<h2>🔧 Preprocessing Features</h2>
+<h3>16 Processing Steps (Both Paths)</h3>
+<table><tr><th>#</th><th>Step</th><th>Details</th></tr>
+<tr><td>1</td><td>Text Extraction</td><td>14 file types — PDF, DOCX, PPTX, XLSX, CSV, JSON, HTML, XML, MD, YAML, TXT, RTF, MSG, EML</td></tr>
+<tr><td>2</td><td>Encoding Detection</td><td>chardet library for proper decoding</td></tr>
+<tr><td>3</td><td>Text Cleaning</td><td>Normalize whitespace, remove control characters</td></tr>
+<tr><td>4</td><td>PII Scanning</td><td>Email, phone, SSN, credit card, IP address detection via regex</td></tr>
+<tr><td>5</td><td>Language Detection</td><td>Auto-detect content language</td></tr>
+<tr><td>6</td><td>Schema Detection</td><td>CSV/JSON/XLSX column names, types, stats</td></tr>
+<tr><td>7</td><td>Document Metadata</td><td>PDF pages, DOCX author, PPTX slides, HTML title</td></tr>
+<tr><td>8</td><td>Content Hashing</td><td>SHA-256 for dedup</td></tr>
+<tr><td>9</td><td>Auto-Tagging: org_id</td><td>From email domain</td></tr>
+<tr><td>10</td><td>Auto-Tagging: dept_id</td><td>From folder path + keywords</td></tr>
+<tr><td>11</td><td>Auto-Tagging: sensitivity</td><td>internal / confidential / restricted based on PII</td></tr>
+<tr><td>12</td><td>Auto-Tagging: content_category</td><td>From filename patterns</td></tr>
+<tr><td>13</td><td>Access Metadata</td><td>Owner, access_list, access_roles from Drive permissions</td></tr>
+<tr><td>14</td><td>DynamoDB Dedup</td><td>Skip already-processed files (Path 1)</td></tr>
+<tr><td>15</td><td>EDA</td><td>Column stats, distributions, completeness (Path 2)</td></tr>
+<tr><td>16</td><td>Profiling Reports</td><td>Overall + per-file quality reports (Both paths)</td></tr>
+</table>`,
+
+auth: `<h2>🔐 Authentication & Data Isolation</h2>
+<h3>Cognito Setup</h3>
+<table><tr><th>Property</th><th>Value</th></tr>
+<tr><td>User Pool</td><td>ap-south-1_cpXU8kQXX</td></tr>
+<tr><td>App Client</td><td>1l0d5h18kf921qe5fb0soql1mf</td></tr>
+<tr><td>Auth Flow</td><td>USER_PASSWORD_AUTH → JWT token → API Gateway authorizer</td></tr>
+</table>
+<h3>Users & Teams</h3>
+<table><tr><th>User</th><th>Team</th><th>Role</th></tr>
+<tr><td>awsbuilderalt@gmail.com</td><td>admin</td><td>Full access — sees all files, all tabs</td></tr>
+<tr><td>vynkatesh.sinhasane@comprinno.net</td><td>security</td><td>Sees only security team files + shared files</td></tr>
+<tr><td>vighneshwar.mishra@comprinno.net</td><td>engineering</td><td>Sees only engineering team files + shared files</td></tr>
+</table>
+<h3>Data Isolation Rules</h3>
+<table><tr><th>Check</th><th>Logic</th></tr>
+<tr><td>Admin bypass</td><td>Admin users see all files</td></tr>
+<tr><td>Restricted block</td><td>Non-admin cannot see restricted sensitivity files</td></tr>
+<tr><td>Access list match</td><td>User email in file's access_list</td></tr>
+<tr><td>Team match</td><td>File's dept_id matches user's team</td></tr>
+<tr><td>Owner match</td><td>User is the file owner</td></tr>
+</table>
+<h3>User-Scoped Pipeline (Path 2)</h3>
+<p>When a non-admin user runs the transit pipeline, only files they have access to in Google Drive are processed. The response includes a <code>denied</code> count showing how many files were skipped.</p>`,
+
+security: `<h2>🛡️ Security Measures</h2>
+<table><tr><th>Area</th><th>Implementation</th><th>Status</th></tr>
+<tr><td>S3 Encryption</td><td>Server-side encryption (SSE) enabled</td><td><span class="badge live">✅</span></td></tr>
+<tr><td>S3 Public Access</td><td>All public access blocked on data bucket</td><td><span class="badge live">✅</span></td></tr>
+<tr><td>S3 Versioning</td><td>Enabled for data recovery</td><td><span class="badge live">✅</span></td></tr>
+<tr><td>DynamoDB PITR</td><td>Point-in-time recovery enabled</td><td><span class="badge live">✅</span></td></tr>
+<tr><td>Secrets Manager</td><td>Google OAuth credentials stored securely, accessed via env vars</td><td><span class="badge live">✅</span></td></tr>
+<tr><td>No Hardcoded Secrets</td><td>All bucket names and secret names from environment variables</td><td><span class="badge live">✅</span></td></tr>
+<tr><td>JWT Authentication</td><td>Cognito JWT authorizer on all API endpoints</td><td><span class="badge live">✅</span></td></tr>
+<tr><td>Team-Based Isolation</td><td>Users only see files matching their team/access</td><td><span class="badge live">✅</span></td></tr>
+<tr><td>PII Detection</td><td>Auto-scan for email, phone, SSN, credit card, IP</td><td><span class="badge live">✅</span></td></tr>
+<tr><td>Sensitivity Tagging</td><td>Auto-classify: internal / confidential / restricted</td><td><span class="badge live">✅</span></td></tr>
+<tr><td>CloudWatch Alarms</td><td>13 alarms for Lambda errors, DLQ depth, Glue failures</td><td><span class="badge live">✅</span></td></tr>
+</table>`,
+
+infra: `<h2>☁️ AWS Infrastructure (ap-south-1)</h2>
+<h3>15 Resources</h3>
+<table><tr><th>Service</th><th>Resource</th><th>Purpose</th></tr>
+<tr><td>S3</td><td>dfl-gdrive-export-865230233693</td><td>Data bucket (raw, landing, quarantine, profiling)</td></tr>
+<tr><td>S3</td><td>dfl-dashboard-865230233693</td><td>Static website hosting (dashboard UI)</td></tr>
+<tr><td>Lambda</td><td>google-drive-to-s3-export</td><td>Path 1: G-Drive → S3 Raw Zone</td></tr>
+<tr><td>Lambda</td><td>dfl-glue-trigger</td><td>Bridge: EventBridge → Glue job start</td></tr>
+<tr><td>Lambda</td><td>dfl-api</td><td>API backend for dashboard</td></tr>
+<tr><td>Lambda</td><td>dfl-transit-processor</td><td>Path 2: G-Drive → in-memory → Landing Zone</td></tr>
+<tr><td>Glue</td><td>dfl-preprocessing</td><td>ETL job (Python Shell, 1.0 DPU)</td></tr>
+<tr><td>EventBridge</td><td>dfl-s3-to-glue-trigger</td><td>Auto-trigger Glue on S3 upload</td></tr>
+<tr><td>API Gateway</td><td>gnw05dh2n6 (HTTP API)</td><td>REST API with Cognito JWT authorizer</td></tr>
+<tr><td>Cognito</td><td>ap-south-1_cpXU8kQXX</td><td>User authentication</td></tr>
+<tr><td>DynamoDB</td><td>dfl-dedup-table</td><td>Content hash dedup tracking</td></tr>
+<tr><td>Glue Catalog</td><td>dfl_data_catalog / landing_zone</td><td>Data catalog for processed files</td></tr>
+<tr><td>Secrets Manager</td><td>google-drive-export/*</td><td>OAuth credentials + tokens</td></tr>
+<tr><td>CloudWatch</td><td>13 alarms</td><td>Error monitoring + DLQ alerts</td></tr>
+<tr><td>IAM</td><td>dfl-gdrive-lambda-role</td><td>Lambda execution role (9 policies)</td></tr>
+</table>`,
+
+dashboard: `<h2>📊 Dashboard Features (27+)</h2>
+<h3>URL: <a href="http://dfl-dashboard-865230233693.s3-website.ap-south-1.amazonaws.com" target="_blank">dfl-dashboard-865230233693.s3-website.ap-south-1.amazonaws.com</a></h3>
+<div class="cg">
+<div class="cd"><h4>🔐 Login</h4><p>Cognito authentication with forgot password flow</p></div>
+<div class="cd"><h4>🚀 Pipeline Tab</h4><p>Run G-Drive Export, Run Transit Path, progress tracker with real-time Glue polling</p></div>
+<div class="cd"><h4>📁 Data Tab</h4><p>Raw Zone, Landing Zone (merged storage + transit), Quarantine panels with search/filter</p></div>
+<div class="cd"><h4>📊 Analytics</h4><p>Charts: file types, sensitivity, departments, PII summary, per-file table</p></div>
+<div class="cd"><h4>📄 File Viewer</h4><p>JSON tree with collapsible sections, image preview via presigned URLs, metadata badges</p></div>
+<div class="cd"><h4>📋 Profiling Reports</h4><p>Overall + per-file quality reports from both paths</p></div>
+<div class="cd"><h4>🔍 Search & Filter</h4><p>Search across all zones, filter by type/sensitivity/department</p></div>
+<div class="cd"><h4>⬆️ Upload / ⬇️ Download / 🗑️ Delete</h4><p>File operations with presigned URLs</p></div>
+<div class="cd"><h4>🔐 Access Tab (Admin)</h4><p>View user access permissions and team assignments</p></div>
+<div class="cd"><h4>🔗 Share Tab (Admin)</h4><p>Share files across teams</p></div>
+<div class="cd"><h4>📅 Schedule Toggle</h4><p>Enable/disable automated G-Drive sync schedule</p></div>
+<div class="cd"><h4>📚 Data Catalog</h4><p>Glue Catalog view of processed data</p></div>
+</div>`,
+
+api: `<h2>🔌 API Endpoints</h2>
+<h3>Base URL: https://gnw05dh2n6.execute-api.ap-south-1.amazonaws.com</h3>
+<table><tr><th>Method</th><th>Endpoint</th><th>Purpose</th></tr>
+<tr><td>GET</td><td>/api/files/raw</td><td>List raw zone files (filtered by access)</td></tr>
+<tr><td>GET</td><td>/api/files/landing</td><td>List landing zone files (merged storage + transit)</td></tr>
+<tr><td>GET</td><td>/api/files/quarantine</td><td>List quarantine files</td></tr>
+<tr><td>GET</td><td>/api/files/view?key=...</td><td>Get file content (presigned URL)</td></tr>
+<tr><td>POST</td><td>/api/pipeline/trigger</td><td>Run Path 1 (G-Drive → Raw → Glue)</td></tr>
+<tr><td>POST</td><td>/api/pipeline/transit</td><td>Run Path 2 (G-Drive → Transit → Landing)</td></tr>
+<tr><td>GET</td><td>/api/pipeline/status</td><td>Get Glue job status</td></tr>
+<tr><td>GET</td><td>/api/pipeline/schedule</td><td>Get schedule status</td></tr>
+<tr><td>GET</td><td>/api/analytics</td><td>Get profiling report data</td></tr>
+<tr><td>GET</td><td>/api/health</td><td>Health check + user info</td></tr>
+</table>
+<p>All endpoints require <code>Authorization: Bearer &lt;JWT&gt;</code> header from Cognito.</p>`,
+
+stages: `<h2>🗺️ Roadmap</h2>
+<table><tr><th>Stage</th><th>Status</th><th>Components</th></tr>
+<tr><td>Stage 1: Ingestion</td><td><span class="badge live">LIVE</span></td><td>Path 1 (Storage) + Path 2 (Transit) + Dashboard + Auth + Profiling</td></tr>
+<tr><td>Stage 2: Enrichment</td><td><span class="badge plan">PLANNED</span></td><td>Auto-classification, smart tagging, embeddings generation</td></tr>
+<tr><td>Stage 3: Retrieval</td><td><span class="badge plan">PLANNED</span></td><td>Vector DB, semantic search, RAG integration</td></tr>
+<tr><td>Stage 4: Guardrails</td><td><span class="badge plan">PLANNED</span></td><td>PII masking, output validation, audit logging, compliance</td></tr>
+</table>
+<h3>GitHub</h3>
+<p>Repository: <a href="https://github.com/vynkatesh-sinhasane-comprinno/data-foundational-layer" target="_blank">github.com/vynkatesh-sinhasane-comprinno/data-foundational-layer</a></p>
+<p>Branch: <code>dev</code> (all code)</p>`
+};
+
+// Render
+const nav = document.getElementById('nav');
+const content = document.getElementById('content');
+tabs.forEach((t,i) => {
+  nav.innerHTML += `<div class="nb ${i===0?'active':''}" onclick="show('${t.id}')">${t.icon} ${t.title}</div>`;
+  content.innerHTML += `<div class="sec ${i===0?'active':''}" id="${t.id}">${sections[t.id]}</div>`;
+});
+function show(id) {
+  document.querySelectorAll('.nb').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.sec').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
